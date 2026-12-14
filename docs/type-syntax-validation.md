@@ -1,6 +1,6 @@
 # Conditional types, type parameters and import types
 
-Validated September 8, 2026. This batch adds conditional types, `infer` and constrained inference syntax, `const` type parameters, variance annotations and import types/queries. It parses and erases types; it does not perform type inference, check variance, resolve declarations or load type dependencies. The [syntax reference](usage.md) records supported contexts and remaining restrictions.
+Validated September 8, 2026. This batch adds conditional types, `infer` and constrained inference syntax, `const` type parameters, variance annotations and import types/queries. It parses and erases types; it does not perform type inference, check variance, resolve declarations or load type dependencies. The [syntax reference](guide/supported-syntax.md#generics) records supported contexts and remaining restrictions.
 
 ## Dependencies and maintenance
 

@@ -9,7 +9,7 @@ Validated September 10, 2026 against baseline `05da10b`, using Jint `5.0.0-previ
 - Function, method, call, construct and setter type signatures accept nested object/array parameter patterns, aliases, holes and rest bindings. These patterns create no runtime bindings or AST nodes.
 - Grouped object/tuple types remain distinct from destructured function types. Lookahead validates matching delimiters using a 64-byte stack buffer; only unusually deep caller-permitted types need a larger temporary buffer. Token budgets, type-depth limits and native stack checks apply.
 
-Arbitrary expressions in computed keys, including calls, arithmetic and optional chains, remain unsupported. Use a named key instead. Type-signature initializers are also excluded. Runtime function defaults and ordinary implemented accessors retain their existing JavaScript behavior. See the [syntax reference](usage.md#supported-syntax).
+Arbitrary expressions in computed keys, including calls, arithmetic and optional chains, remain unsupported. Use a named key instead. Type-signature initializers are also excluded. Runtime function defaults and ordinary implemented accessors retain their existing JavaScript behavior. See the [syntax reference](guide/supported-syntax.md#object-types-and-signatures).
 
 ## Validation
 

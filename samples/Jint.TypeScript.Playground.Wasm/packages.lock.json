@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "Q9Ipt6b/cL2Kf6bxu432xjUUccvzBcsUq/4Ki8a+ZcDvs2Vz4U4jmVzt/iOKfFooEXmiLS4NQPgp/GmOny8y/Q=="
+      },
+      "Microsoft.NET.Sdk.WebAssembly.Pack": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "QY47bo6iO3kJJ5ZW56IHU1AcvCwtbnfde+6S47FsM5EZpYzE45gVrz8lYigr4Ra/T8NF0XaxrdJTc3jOVapWeQ=="
+      },
+      "Acornima": {
+        "type": "Transitive",
+        "resolved": "1.9.4",
+        "contentHash": "V0NJHuNoenRiqgcakd4Eiawjb5+Atkfz+E+AHrNQolkbM9I5MPi4II1BIORQrsYYEHn0fxP0ERWok3mZkeTYLw=="
+      },
+      "Jint": {
+        "type": "Transitive",
+        "resolved": "5.0.0-preview.2640",
+        "contentHash": "CHLCddOta9wR41Ssp8HFpHkqLjrGVaWCpFMakA/SvIIAld2DlC76hSHzpXFf0lWSftYyu5vzPXYdzmm9sjG65w==",
+        "dependencies": {
+          "Acornima": "1.9.2"
+        }
+      },
+      "jint.typescript": {
+        "type": "Project",
+        "dependencies": {
+          "Acornima": "[1.9.4, )",
+          "Jint": "[5.0.0-preview.2640, )"
+        }
+      }
+    },
+    "net10.0/browser-wasm": {}
+  }
+}

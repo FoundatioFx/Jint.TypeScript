@@ -4,9 +4,9 @@
     "net10.0": {
       "Acornima": {
         "type": "Direct",
-        "requested": "[1.8.0, )",
-        "resolved": "1.8.0",
-        "contentHash": "ZtcK7lu5LZZH5qDWfeUdBn/WXChWQjGdpB9sSFOJPyqnODGSMS1wqBoONP7GXzQRPHKoV8byWZT4EeBPI69ODQ=="
+        "requested": "[1.9.4, )",
+        "resolved": "1.9.4",
+        "contentHash": "V0NJHuNoenRiqgcakd4Eiawjb5+Atkfz+E+AHrNQolkbM9I5MPi4II1BIORQrsYYEHn0fxP0ERWok3mZkeTYLw=="
       }
     }
   }

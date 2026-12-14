@@ -7,3 +7,9 @@ BenchmarkDotNet.Artifacts/
 samples/Jint.TypeScript.Sample/wwwroot/
 **/playwright-report/
 **/test-results/
+dist-site/
+
+# Documentation site
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+docs/public/playground-app/

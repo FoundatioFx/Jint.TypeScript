@@ -1,6 +1,6 @@
 # Working on Jint.TypeScript
 
-Jint.TypeScript parses a supported subset of TypeScript in C#, erases types, and supplies official Acornima JavaScript ASTs to Jint. Prioritize useful syntax, correct JavaScript behavior, low allocations, and a small maintainable upstream delta. Current support is erasure only; runtime transforms and type checking are separate work. See [usage and syntax support](docs/usage.md) before extending the grammar or making compatibility claims.
+Jint.TypeScript parses a supported subset of TypeScript in C#, erases types, and supplies official Acornima JavaScript ASTs to Jint. Prioritize useful syntax, correct JavaScript behavior, low allocations, and a small maintainable upstream delta. Current support is erasure only; runtime transforms and type checking are separate work. See [supported syntax](docs/guide/supported-syntax.md) and [unsupported syntax](docs/guide/unsupported-syntax.md) before extending the grammar or making compatibility claims.
 
 ## Project map
 
@@ -14,8 +14,9 @@ Jint.TypeScript parses a supported subset of TypeScript in C#, erases types, and
 | `tests/Jint.TypeScript.Stress/` | Adversarial parser inputs isolated in child processes. |
 | `benchmarks/Jint.TypeScript.Benchmarks/` | Release timing and allocation measurements. |
 | `samples/Jint.TypeScript.Sample/` | ASP.NET web playground, Monaco frontend in `ClientApp`, examples, JSON inputs and editor typings. |
+| `samples/Jint.TypeScript.Playground.Wasm/` | The sample's runner and examples compiled to WebAssembly for the documentation site's in-browser playground. Not in the solution. |
 | `eng/` | Upstream import/merge tooling, normalized baseline, patch, and reference-fixture generators. |
-| `docs/` | Detailed usage, maintenance procedures, audits, and measured validation/performance evidence. |
+| `docs/` | VitePress documentation site (`index.md`, `guide/`, `playground.md`, `.vitepress/`) plus engineering notes read on GitHub: maintenance procedures, audits, and measured validation/performance evidence. |
 
 ## Setup and routine checks
 
@@ -38,8 +39,8 @@ Select additional validation according to the change:
 - **Parser or compiler behavior:** run the full .NET suite on both native runtimes and both stress runners below. Build again before using `--no-build` after code changes.
 - **Engineering tools or skill:** run the Node tests, upstream reconstruction check, and skill validator below.
 - **Package/API/dependency changes:** also pack the library and verify a consumer using the built package when the public integration or packaging changed.
-- **Documentation only:** verify paths, links, and commands against the repository; a full parser test run is unnecessary.
-- **Sample changes:** run `SampleTests`, `PlaygroundTests` and `ModuleLoaderTests` on both frameworks; type-check the sample `tsconfig.json` with the pinned tool under `eng/reference-checks`. Build `ClientApp` with `npm ci --ignore-scripts` and `npm run build`, then run its Playwright suite. Publish each framework and run `node eng/check-playground.mjs <publish-directory>` to verify assets, examples and APIs independently of the working directory. The sample requires Node 22.12+ to build and the matching ASP.NET Core runtime to execute. Use `-p:SkipPlaygroundBuild=true` when frontend assets have already been built, especially during multi-target CI builds.
+- **Documentation only:** verify paths, links, and commands against the repository; a full parser test run is unnecessary. For site pages or config, also run `npm ci` and `npm run build` in `docs/`. New engineering notes at the top of `docs/` are excluded from the site automatically.
+- **Sample changes:** run `SampleTests`, `PlaygroundTests` and `ModuleLoaderTests` on both frameworks; type-check the sample `tsconfig.json` with the pinned tool under `eng/reference-checks`. Build `ClientApp` with `npm ci --ignore-scripts` and `npm run build`, then run its Playwright suite. Publish each framework and run `node eng/check-playground.mjs <publish-directory>` to verify assets, examples and APIs independently of the working directory. The sample requires Node 22.12+ to build and the matching ASP.NET Core runtime to execute. Use `-p:SkipPlaygroundBuild=true` when frontend assets have already been built, especially during multi-target CI builds. The documentation site runs the same frontend and runner in WebAssembly: run `npm run playground:build` and `npm run build` in `docs/`, then the browser suite against it with `PLAYGROUND_SITE=1` (see the [docs workflow](.github/workflows/docs.yml)). Host functions in the shared runner must stay reflection-free (`ClrFunction`) and JSON must use source-generated or `JsonDocument` APIs, because the WebAssembly build is trimmed.
 
 ```powershell
 dotnet run --project tests/Jint.TypeScript.Stress -c Release -f net8.0 --no-build --no-restore
@@ -90,7 +91,7 @@ Commit intentional fixture changes with their generator changes and rerun the af
 
 - Follow [.editorconfig](.editorconfig) and neighboring code. Nullable reference types and warnings-as-errors are enabled in [Directory.Build.props](Directory.Build.props). Avoid broad formatting changes in imported code.
 - Use Node, PowerShell, or C# for scripts; do not add Python. Keep documented shell commands valid PowerShell.
-- Keep the README focused on prospective users. Put detailed syntax/API guidance in `docs/usage.md` and engineering evidence in the relevant maintenance/performance documents. Update support documentation when behavior changes; keep historical measurements labeled with their revision/environment.
+- Keep the README focused on prospective users. Put detailed syntax/API guidance in the `docs/guide/` pages and engineering evidence in the relevant maintenance/performance documents. Update support documentation when behavior changes; keep historical measurements labeled with their revision/environment.
 - Keep fixes scoped and preserve unrelated work. Before handoff, review the diff and summarize behavior changes, tests actually run, and any unresolved limitations. For requested PRs, lead the description with the user-visible result and relevant validation. After an authorized push, check CI at the pushed commit before reporting success.
 
 ## Code Review Rules

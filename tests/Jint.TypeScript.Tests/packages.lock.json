@@ -4,21 +4,21 @@
     "net10.0": {
       "Acornima.Extras": {
         "type": "Direct",
-        "requested": "[1.8.0, )",
-        "resolved": "1.8.0",
-        "contentHash": "drn8p3EgvnuUzCO3DhfIUQ60BdxaBpOgs1Vi0tHKjNQgo8tkaCzCHPFqclYZ1a4O4zvEBafcYpMl42MFM9AK3g==",
+        "requested": "[1.9.4, )",
+        "resolved": "1.9.4",
+        "contentHash": "bRHIPq4JA32ObtxP/gm89PrB14PmoDxyTeysa7MBX6QpKZI39pHq6VBG5od/7QMboQ5hXLTzyhO0pMKWnAz8qQ==",
         "dependencies": {
-          "Acornima": "1.8.0"
+          "Acornima": "1.9.4"
         }
       },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
-        "requested": "[18.0.1, )",
-        "resolved": "18.0.1",
-        "contentHash": "WNpu6vI2rA0pXY4r7NKxCN16XRWl5uHu6qjuyVLoDo6oYEggIQefrMjkRuibQHm/NslIUNCcKftvoWAN80MSAg==",
+        "requested": "[18.13.0, )",
+        "resolved": "18.13.0",
+        "contentHash": "YuUKyZeUpli+YIYAHEEp4G4LzAAL5YtiQtIk6ZugaGIq0T1VHC/kMlu/gCsP3+bIPR9nGy9tRCyLrcx3BhR/hQ==",
         "dependencies": {
-          "Microsoft.CodeCoverage": "18.0.1",
-          "Microsoft.TestPlatform.TestHost": "18.0.1"
+          "Microsoft.CodeCoverage": "18.13.0",
+          "Microsoft.TestPlatform.TestHost": "18.13.0"
         }
       },
       "xunit": {
@@ -34,46 +34,40 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[2.8.2, )",
-        "resolved": "2.8.2",
-        "contentHash": "vm1tbfXhFmjFMUmS4M0J0ASXz3/U5XvXBa6DOQUL3fEz4Vt6YPhv+ESCarx6M6D+9kJkJYZKCNvJMas1+nVfmQ=="
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "Acornima": {
         "type": "Transitive",
-        "resolved": "1.8.0",
-        "contentHash": "ZtcK7lu5LZZH5qDWfeUdBn/WXChWQjGdpB9sSFOJPyqnODGSMS1wqBoONP7GXzQRPHKoV8byWZT4EeBPI69ODQ=="
+        "resolved": "1.9.4",
+        "contentHash": "V0NJHuNoenRiqgcakd4Eiawjb5+Atkfz+E+AHrNQolkbM9I5MPi4II1BIORQrsYYEHn0fxP0ERWok3mZkeTYLw=="
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview-2069",
-        "contentHash": "8DaslCRpB93z3DqsjHYed2SzqvwnwTQGcwg50QT55HCoCzjx72EDsfKlHJPV6GvtcrLxcUC4mv10C7USvXutYw==",
+        "resolved": "5.0.0-preview.2640",
+        "contentHash": "CHLCddOta9wR41Ssp8HFpHkqLjrGVaWCpFMakA/SvIIAld2DlC76hSHzpXFf0lWSftYyu5vzPXYdzmm9sjG65w==",
         "dependencies": {
-          "Acornima": "1.8.0"
+          "Acornima": "1.9.2"
         }
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
-        "resolved": "18.0.1",
-        "contentHash": "O+utSr97NAJowIQT/OVp3Lh9QgW/wALVTP4RG1m2AfFP4IyJmJz0ZBmFJUsRQiAPgq6IRC0t8AAzsiPIsaUDEA=="
+        "resolved": "18.13.0",
+        "contentHash": "O8AU4DCcO3P0PTkdW5lmXLwvYhF0Kv9EyDZTmNRxhlZuRUEcZxVlvOIlASW9zSMiQT6UPgsqdKFqo+pcKIMRfg=="
       },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
-        "resolved": "18.0.1",
-        "contentHash": "qT/mwMcLF9BieRkzOBPL2qCopl8hQu6A1P7JWAoj/FMu5i9vds/7cjbJ/LLtaiwWevWLAeD5v5wjQJ/l6jvhWQ=="
+        "resolved": "18.13.0",
+        "contentHash": "frrT68FSqHP+wHDF6AoOflZwmfCstO2psxu6qhvY3K4F5ewvf02OrQ+Yy25kBQGy4SPQ/d24kVOZxy9i/9/NtQ=="
       },
       "Microsoft.TestPlatform.TestHost": {
         "type": "Transitive",
-        "resolved": "18.0.1",
-        "contentHash": "uDJKAEjFTaa2wHdWlfo6ektyoh+WD4/Eesrwb4FpBFKsLGehhACVnwwTI4qD3FrIlIEPlxdXg3SyrYRIcO+RRQ==",
+        "resolved": "18.13.0",
+        "contentHash": "XvZpGSw5K8plUz7/FtT9VBb3BKuIr7bvJDLch7ADaG1wuQD4B309zC1sFulSbfYyYXKG9MLqM9ZgL1ForYorAw==",
         "dependencies": {
-          "Microsoft.TestPlatform.ObjectModel": "18.0.1",
-          "Newtonsoft.Json": "13.0.3"
+          "Microsoft.TestPlatform.ObjectModel": "18.13.0"
         }
-      },
-      "Newtonsoft.Json": {
-        "type": "Transitive",
-        "resolved": "13.0.3",
-        "contentHash": "HrC5BXdl00IP9zeV+0Z848QWPAoCr9P3bDEZguI+gkLcBKAOxix/tLEAAHC+UvDNPv4a2d18lOReHMOagPa+zQ=="
       },
       "xunit.abstractions": {
         "type": "Transitive",
@@ -118,8 +112,8 @@
       "jint.typescript": {
         "type": "Project",
         "dependencies": {
-          "Acornima": "[1.8.0, )",
-          "Jint": "[5.0.0-preview-2069, )"
+          "Acornima": "[1.9.4, )",
+          "Jint": "[5.0.0-preview.2640, )"
         }
       },
       "jint.typescript.sample": {
@@ -132,21 +126,21 @@
     "net8.0": {
       "Acornima.Extras": {
         "type": "Direct",
-        "requested": "[1.8.0, )",
-        "resolved": "1.8.0",
-        "contentHash": "drn8p3EgvnuUzCO3DhfIUQ60BdxaBpOgs1Vi0tHKjNQgo8tkaCzCHPFqclYZ1a4O4zvEBafcYpMl42MFM9AK3g==",
+        "requested": "[1.9.4, )",
+        "resolved": "1.9.4",
+        "contentHash": "bRHIPq4JA32ObtxP/gm89PrB14PmoDxyTeysa7MBX6QpKZI39pHq6VBG5od/7QMboQ5hXLTzyhO0pMKWnAz8qQ==",
         "dependencies": {
-          "Acornima": "1.8.0"
+          "Acornima": "1.9.4"
         }
       },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
-        "requested": "[18.0.1, )",
-        "resolved": "18.0.1",
-        "contentHash": "WNpu6vI2rA0pXY4r7NKxCN16XRWl5uHu6qjuyVLoDo6oYEggIQefrMjkRuibQHm/NslIUNCcKftvoWAN80MSAg==",
+        "requested": "[18.13.0, )",
+        "resolved": "18.13.0",
+        "contentHash": "YuUKyZeUpli+YIYAHEEp4G4LzAAL5YtiQtIk6ZugaGIq0T1VHC/kMlu/gCsP3+bIPR9nGy9tRCyLrcx3BhR/hQ==",
         "dependencies": {
-          "Microsoft.CodeCoverage": "18.0.1",
-          "Microsoft.TestPlatform.TestHost": "18.0.1"
+          "Microsoft.CodeCoverage": "18.13.0",
+          "Microsoft.TestPlatform.TestHost": "18.13.0"
         }
       },
       "xunit": {
@@ -162,46 +156,40 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[2.8.2, )",
-        "resolved": "2.8.2",
-        "contentHash": "vm1tbfXhFmjFMUmS4M0J0ASXz3/U5XvXBa6DOQUL3fEz4Vt6YPhv+ESCarx6M6D+9kJkJYZKCNvJMas1+nVfmQ=="
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "Acornima": {
         "type": "Transitive",
-        "resolved": "1.8.0",
-        "contentHash": "ZtcK7lu5LZZH5qDWfeUdBn/WXChWQjGdpB9sSFOJPyqnODGSMS1wqBoONP7GXzQRPHKoV8byWZT4EeBPI69ODQ=="
+        "resolved": "1.9.4",
+        "contentHash": "V0NJHuNoenRiqgcakd4Eiawjb5+Atkfz+E+AHrNQolkbM9I5MPi4II1BIORQrsYYEHn0fxP0ERWok3mZkeTYLw=="
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview-2069",
-        "contentHash": "8DaslCRpB93z3DqsjHYed2SzqvwnwTQGcwg50QT55HCoCzjx72EDsfKlHJPV6GvtcrLxcUC4mv10C7USvXutYw==",
+        "resolved": "5.0.0-preview.2640",
+        "contentHash": "CHLCddOta9wR41Ssp8HFpHkqLjrGVaWCpFMakA/SvIIAld2DlC76hSHzpXFf0lWSftYyu5vzPXYdzmm9sjG65w==",
         "dependencies": {
-          "Acornima": "1.8.0"
+          "Acornima": "1.9.2"
         }
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
-        "resolved": "18.0.1",
-        "contentHash": "O+utSr97NAJowIQT/OVp3Lh9QgW/wALVTP4RG1m2AfFP4IyJmJz0ZBmFJUsRQiAPgq6IRC0t8AAzsiPIsaUDEA=="
+        "resolved": "18.13.0",
+        "contentHash": "O8AU4DCcO3P0PTkdW5lmXLwvYhF0Kv9EyDZTmNRxhlZuRUEcZxVlvOIlASW9zSMiQT6UPgsqdKFqo+pcKIMRfg=="
       },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
-        "resolved": "18.0.1",
-        "contentHash": "qT/mwMcLF9BieRkzOBPL2qCopl8hQu6A1P7JWAoj/FMu5i9vds/7cjbJ/LLtaiwWevWLAeD5v5wjQJ/l6jvhWQ=="
+        "resolved": "18.13.0",
+        "contentHash": "frrT68FSqHP+wHDF6AoOflZwmfCstO2psxu6qhvY3K4F5ewvf02OrQ+Yy25kBQGy4SPQ/d24kVOZxy9i/9/NtQ=="
       },
       "Microsoft.TestPlatform.TestHost": {
         "type": "Transitive",
-        "resolved": "18.0.1",
-        "contentHash": "uDJKAEjFTaa2wHdWlfo6ektyoh+WD4/Eesrwb4FpBFKsLGehhACVnwwTI4qD3FrIlIEPlxdXg3SyrYRIcO+RRQ==",
+        "resolved": "18.13.0",
+        "contentHash": "XvZpGSw5K8plUz7/FtT9VBb3BKuIr7bvJDLch7ADaG1wuQD4B309zC1sFulSbfYyYXKG9MLqM9ZgL1ForYorAw==",
         "dependencies": {
-          "Microsoft.TestPlatform.ObjectModel": "18.0.1",
-          "Newtonsoft.Json": "13.0.3"
+          "Microsoft.TestPlatform.ObjectModel": "18.13.0"
         }
-      },
-      "Newtonsoft.Json": {
-        "type": "Transitive",
-        "resolved": "13.0.3",
-        "contentHash": "HrC5BXdl00IP9zeV+0Z848QWPAoCr9P3bDEZguI+gkLcBKAOxix/tLEAAHC+UvDNPv4a2d18lOReHMOagPa+zQ=="
       },
       "xunit.abstractions": {
         "type": "Transitive",
@@ -246,8 +234,8 @@
       "jint.typescript": {
         "type": "Project",
         "dependencies": {
-          "Acornima": "[1.8.0, )",
-          "Jint": "[5.0.0-preview-2069, )"
+          "Acornima": "[1.9.4, )",
+          "Jint": "[5.0.0-preview.2640, )"
         }
       },
       "jint.typescript.sample": {

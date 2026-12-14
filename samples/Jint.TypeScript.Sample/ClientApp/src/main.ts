@@ -3,13 +3,11 @@ import * as typescript from 'monaco-editor/languages/features/typescript/registe
 import 'monaco-editor/languages/definitions/typescript/register.js';
 import 'monaco-editor/languages/definitions/javascript/register.js';
 import { convertJsDoc } from './conversion';
+import { createRuntime, runtimeKind, type Example } from './runtime';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 import TypeScriptWorker from 'monaco-editor/language/typescript/ts.worker.js?worker';
 import './style.css';
 
-type Example = { id: string; name: string; description: string; entryFile: string; files: Record<string, string>; input: unknown };
-type Diagnostic = { code: string; message: string; file?: string; line?: number; column?: number; stack?: string };
-type RunResponse = { success: boolean; result: unknown; logs: string[]; diagnostic?: Diagnostic; elapsedMilliseconds: number };
 type SavedWorkspace = { version: 1; example: string; entry: string; active: string; files: Record<string, string>; input: string };
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const root = 'file:///__jint_typescript__/';
@@ -32,6 +30,14 @@ let converting = false;
 let conversionUndo: SavedWorkspace | undefined;
 const languageFor = (name: string) => name.endsWith('.js') ? 'javascript' : 'typescript';
 const languageDefaults = [typescript.typescriptDefaults, typescript.javascriptDefaults];
+const runtime = createRuntime();
+document.documentElement.dataset.runtime = runtimeKind;
+// The documentation site shows the playground inside its own page, which supplies the header.
+if (window.self !== window.top) document.documentElement.dataset.embedded = 'true';
+runtime.onStatus = status => {
+    $('runtime-status').textContent = status.message;
+    $('runtime-status').className = status.state;
+};
 
 self.MonacoEnvironment = {
     getWorker: (_id, label) => label === 'typescript' || label === 'javascript' ? new TypeScriptWorker() : new EditorWorker()
@@ -258,10 +264,7 @@ async function run() {
     const runRevision = revision;
     $('run').textContent = '■ Stop'; $('run-status').textContent = 'Running…'; $('run-status').className = '';
     try {
-        const response = await fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Playground': '1' },
-            body: JSON.stringify({ files: snapshot, entryFile: $<HTMLSelectElement>('entry').value, input }), signal: controller.signal });
-        if (!response.ok) throw new Error(`Execution request failed (${response.status}).`);
-        const result = await response.json() as RunResponse;
+        const result = await runtime.run({ files: snapshot, entryFile: $<HTMLSelectElement>('entry').value, input }, controller.signal);
         if (runRevision !== revision) { $('run-status').textContent = 'Files changed — run again'; return; }
         $('empty-result').hidden = true;
         $('result').hidden = !result.success; $('runtime-error').hidden = result.success;
@@ -280,7 +283,7 @@ async function run() {
         }
     } catch (error) {
         if (controller.signal.aborted) $('run-status').textContent = 'Canceled';
-        else { toast(error instanceof Error ? error.message : String(error)); $('run-status').textContent = 'Connection failed'; }
+        else { toast(error instanceof Error ? error.message : String(error)); $('run-status').textContent = runtimeKind === 'server' ? 'Connection failed' : 'Run failed'; }
     } finally {
         if (runController === controller) { runController = undefined; $('run').innerHTML = '▶ Run <kbd>Ctrl ↵</kbd>'; }
     }
@@ -395,9 +398,7 @@ document.addEventListener('keydown', event => {
 });
 
 try {
-    const response = await fetch('/api/examples');
-    if (!response.ok) throw new Error('Could not load the examples. Restart the sample and try again.');
-    examples = await response.json();
+    examples = await runtime.examples();
     $<HTMLSelectElement>('examples').replaceChildren(...examples.map(example => new Option(example.name, example.id)));
     let saved: SavedWorkspace | undefined;
     try {

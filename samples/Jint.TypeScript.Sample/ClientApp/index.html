@@ -43,7 +43,7 @@
                 </section>
                 <section id="input-panel" class="panel" role="tabpanel" aria-labelledby="input-tab" hidden><label for="input">JSON passed to run(input)</label><textarea id="input" spellcheck="false" aria-label="JSON input"></textarea><p>Types help you edit. Validate external data in your script when needed.</p></section>
                 <section id="problems-panel" class="panel" role="tabpanel" aria-labelledby="problems-tab" hidden><div id="problems"></div></section>
-                <div class="output-footer">TypeScript types are erased at execution.<br />Enums, parameter properties, JSX and decorators are unsupported.</div>
+                <div class="output-footer"><span id="runtime-status" role="status"></span>TypeScript types are erased at execution.<br />Enums, parameter properties, JSX and decorators are unsupported.</div>
             </aside>
         </main>
         <dialog id="file-dialog"><form id="file-form"><h2 id="file-dialog-title">Add a file</h2><label for="filename">Filename</label><input id="filename" placeholder="lib/helper.ts" autocomplete="off" required maxlength="240" /><p id="file-error" role="alert"></p><p class="dialog-hint">Use .ts for TypeScript, .js for JavaScript with JSDoc, or .d.ts for editor declarations. Folders use /.</p><div class="dialog-actions"><button type="button" id="cancel-file">Cancel</button><button class="primary" id="save-file">Add file</button></div></form></dialog>

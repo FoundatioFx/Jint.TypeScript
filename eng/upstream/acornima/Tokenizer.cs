@@ -16,6 +16,7 @@ using static SyntaxErrorMessages;
 
 internal sealed partial class Tokenizer : ITokenizer
 {
+    private static Tokenizer? s_cachedInstanceForStringParsing;
     private static Tokenizer? s_cachedInstanceForRegExpParsing;
 
     internal const string UnknownError = nameof(UnknownError);
@@ -238,19 +239,19 @@ internal sealed partial class Tokenizer : ITokenizer
 
             case '0':
                 var nextCh = CharCodeAtPosition(1);
-                if (nextCh is 'x' or 'X')
+                if ((nextCh | 0x20) == 'x')
                 {
                     return ReadRadixNumber(16); // '0x', '0X' - hex number
                 }
 
                 if (_options._ecmaVersion >= EcmaVersion.ES6)
                 {
-                    if (nextCh is 'o' or 'O')
+                    if ((nextCh | 0x20) == 'o')
                     {
                         return ReadRadixNumber(8); // '0o', '0O' - octal number
                     }
 
-                    if (nextCh is 'b' or 'B')
+                    if ((nextCh | 0x20) == 'b')
                     {
                         return ReadRadixNumber(2); // '0b', '0B' - binary number
                     }
@@ -416,6 +417,40 @@ internal sealed partial class Tokenizer : ITokenizer
         }
     }
 
+    private void SkipSpaceAndAllComments(OnCommentHandler? onComment)
+    {
+        for (; ; )
+        {
+            SkipSpace(onComment);
+
+            if (_sourceType == SourceType.Script)
+            {
+                var ch = CharCodeAtPosition();
+                if (ch == '<')
+                {
+                    if (CharCodeAtPosition(1) == '!' && CharCodeAtPosition(2) == '-' && CharCodeAtPosition(3) == '-')
+                    {
+                        // `<!--`, an XML-style comment that should be interpreted as a line comment
+                        SkipLineComment(startSkip: 4, CommentKind.Line, onComment);
+                        continue;
+                    }
+                }
+                else if (ch == '-')
+                {
+                    if (CharCodeAtPosition(1) == '-' && CharCodeAtPosition(2) == '>'
+                        && (_end == 0 || _endLocation.Line != _currentLine))
+                    {
+                        // A `-->` line comment
+                        SkipLineComment(startSkip: 3, CommentKind.Line, onComment);
+                        continue;
+                    }
+                }
+            }
+
+            break;
+        }
+    }
+
     internal int NextTokenPosition(out int line, out int lineStart)
     {
         // Replacement for the usage of the `skipWhiteSpace` regex in the original acornjs implementation.
@@ -424,7 +459,7 @@ internal sealed partial class Tokenizer : ITokenizer
         var originalLineNumber = _currentLine;
         var originalLineStart = _lineStart;
 
-        SkipSpace(onComment: null);
+        SkipSpaceAndAllComments(onComment: null);
 
         var position = _position;
         line = _currentLine;
@@ -449,7 +484,7 @@ internal sealed partial class Tokenizer : ITokenizer
         _currentLine = line;
         _lineStart = lineStart;
 
-        SkipSpace(onComment: null);
+        SkipSpaceAndAllComments(onComment: null);
 
         position = _position;
         line = _currentLine;
@@ -838,70 +873,65 @@ internal sealed partial class Tokenizer : ITokenizer
 
     // Read an integer in the given radix. Return the number of digits read,
     // excluding the potential separators.
-    internal int ReadInt(out ulong value, out bool overflow, out bool hasSeparator, byte radix, bool allowSeparators = false, bool startsWithZero = false, int len = int.MaxValue)
+    internal int ReadInt(out ulong value, out bool overflow, byte radix, byte separator = (byte)'0', bool startsWithZero = false, int len = int.MaxValue)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokenize.js > `pp.readInt = function`
 
         value = 0;
-        overflow = hasSeparator = false;
-        char lastCh = default;
+        overflow = false;
+        var hasReadSeparator = false;
         var numDigits = 0;
         for (int i = 0, e = len; i < e; i++, _position++)
         {
             var ch = CharCodeAtPosition();
 
-            if (allowSeparators && ch == '_')
-            {
-                hasSeparator = true;
-                if (startsWithZero)
-                {
-                    // RaiseRecoverable(_position, "Numeric separator is not allowed in legacy octal numeric literals"); // original acornjs error reporting
-                    if (i > 1)
-                    {
-                        RaiseRecoverable(_position, InvalidOrUnexpectedToken);
-                    }
-                    else
-                    {
-                        RaiseRecoverable(_position, ZeroDigitNumericSeparator);
-                    }
-                }
-                else if (i == 0)
-                {
-                    // RaiseRecoverable(_position, "Numeric separator is not allowed at the first of digits"); // original acornjs error reporting
-                    RaiseRecoverable(_start, InvalidOrUnexpectedToken);
-                }
-
-                if (lastCh == '_')
-                {
-                    // RaiseRecoverable(_position, "Numeric separator must be exactly one underscore"); // original acornjs error reporting
-                    RaiseRecoverable(_position, ContinuousNumericSeparator);
-                }
-
-                lastCh = (char)ch;
-                continue;
-            }
-
             var digitValue = GetDigitValue(ch);
             if (digitValue >= radix)
             {
+                if (ch == separator)
+                {
+                    if (startsWithZero)
+                    {
+                        // RaiseRecoverable(_position, "Numeric separator is not allowed in legacy octal numeric literals"); // original acornjs error reporting
+                        if (i > 1)
+                        {
+                            RaiseRecoverable(_position, InvalidOrUnexpectedToken);
+                        }
+                        else
+                        {
+                            RaiseRecoverable(_position, ZeroDigitNumericSeparator);
+                        }
+                    }
+                    else if (i == 0)
+                    {
+                        // RaiseRecoverable(_position, "Numeric separator is not allowed at the first of digits"); // original acornjs error reporting
+                        RaiseRecoverable(_start, InvalidOrUnexpectedToken);
+                    }
+
+                    if (hasReadSeparator)
+                    {
+                        // RaiseRecoverable(_position, "Numeric separator must be exactly one underscore"); // original acornjs error reporting
+                        RaiseRecoverable(_position, ContinuousNumericSeparator);
+                    }
+
+                    hasReadSeparator = true;
+                    continue;
+                }
+
                 break;
             }
 
-            lastCh = (char)ch;
+            hasReadSeparator = false;
             if (!overflow)
             {
                 try { value = checked(value * radix + digitValue); }
                 catch (OverflowException) { overflow = true; }
             }
-            else
-            {
-                value = value * radix + digitValue;
-            }
 
             numDigits++;
         }
 
-        if (allowSeparators && lastCh == '_')
+        if (hasReadSeparator)
         {
             // RaiseRecoverable(_position - 1, "Numeric separator is not allowed at the last of digits"); // original acornjs error reporting
             RaiseRecoverable(_position - 1, TrailingNumericSeparator);
@@ -916,8 +946,8 @@ internal sealed partial class Tokenizer : ITokenizer
 
         _position += 2; // 0x
 
-        var allowSeparators = _options._ecmaVersion >= EcmaVersion.ES12;
-        if (!(ReadInt(out var intValue, out var overflow, out _, radix, allowSeparators) > 0))
+        var separator = _options._ecmaVersion >= EcmaVersion.ES12 ? (byte)'_' : (byte)'0'; // '0' indicates that separators are not allowed
+        if (!(ReadInt(out var intValue, out var overflow, radix, separator) > 0))
         {
             // Raise(_start + 2, "Expected number in radix " + radix); // original acornjs error reporting
             Unexpected();
@@ -925,6 +955,8 @@ internal sealed partial class Tokenizer : ITokenizer
 
         TokenType tokenType;
         TokenValue val;
+        int numDigits;
+
         if (_options._ecmaVersion >= EcmaVersion.ES11 && CharCodeAtPosition() == 'n')
         {
             if (!overflow)
@@ -934,7 +966,9 @@ internal sealed partial class Tokenizer : ITokenizer
             else
             {
                 var slice = _input.SliceBetween(_start + 2, _position);
-                val = ParseIntToBigInteger(slice, radix);
+                numDigits = ParseRadixIntToBigInteger(slice, radix, separator, out var bigIntegerValue);
+                Debug.Assert(numDigits == slice.Length, $"Invalid non-decimal big integer: {slice.ToString()}");
+                val = bigIntegerValue;
             }
             tokenType = TokenType.BigInt;
             ++_position;
@@ -949,12 +983,14 @@ internal sealed partial class Tokenizer : ITokenizer
 
             if (!overflow)
             {
-                val = (double)intValue;
+                val = UInt64ToDouble(intValue);
             }
             else
             {
                 var slice = _input.SliceBetween(_start + 2, _position);
-                val = ParseIntToDouble(slice, radix);
+                numDigits = ParseRadixIntToDouble(slice, radix, separator, out var doubleValue);
+                Debug.Assert(numDigits == slice.Length, $"Invalid non-decimal number: {slice.ToString()}");
+                val = doubleValue;
             }
             tokenType = TokenType.Number;
         }
@@ -968,23 +1004,26 @@ internal sealed partial class Tokenizer : ITokenizer
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokenize.js > `pp.readNumber = function`
 
         var start = _position;
+        Debug.Assert(startsWithZero == (_input[start] == '0'));
+        Debug.Assert(startsWithDot == (_input[start] == '.'));
 
         int numDigits, nextCh;
         ulong intValue;
-        bool overflow, hasSeparator, allowSeparators = _options._ecmaVersion >= EcmaVersion.ES12;
+        bool overflow;
+        var separator = _options._ecmaVersion >= EcmaVersion.ES12 ? (byte)'_' : (byte)'0'; // '0' indicates that separators are not allowed
         TokenValue val;
         ReadOnlySpan<char> slice;
 
         if (startsWithZero)
         {
-            numDigits = ReadInt(out intValue, out overflow, out hasSeparator, radix: 8, allowSeparators, startsWithZero: true);
+            numDigits = ReadInt(out intValue, out overflow, radix: 8, separator, startsWithZero: true);
             Debug.Assert(numDigits > 0);
 
             nextCh = CharCodeAtPosition();
             if (nextCh is '8' or '9') // literals like 08 are valid in non-strict mode, so reparse them as a decimal number
             {
                 _position = start;
-                numDigits = ReadInt(out intValue, out overflow, out hasSeparator, radix: 10, allowSeparators, startsWithZero: true);
+                numDigits = ReadInt(out intValue, out overflow, radix: 10, separator, startsWithZero: true);
                 Debug.Assert(numDigits > 0);
 
                 nextCh = CharCodeAtPosition();
@@ -1015,12 +1054,14 @@ internal sealed partial class Tokenizer : ITokenizer
 
                 if (!overflow)
                 {
-                    val = (double)intValue;
+                    val = UInt64ToDouble(intValue);
                 }
                 else
                 {
                     slice = _input.SliceBetween(start, _position);
-                    val = ParseIntToDouble(slice, radix: 10);
+                    numDigits = ParseRadixIntToDouble(slice, radix: 8, separator, out var doubleValue);
+                    Debug.Assert(numDigits == slice.Length, $"Invalid legacy octal number: {slice.ToString()}");
+                    val = doubleValue;
                 }
 
                 return FinishToken(TokenType.Number, val);
@@ -1030,14 +1071,14 @@ internal sealed partial class Tokenizer : ITokenizer
         {
             numDigits = 0;
             intValue = 0;
-            overflow = hasSeparator = false;
+            overflow = false;
             nextCh = CharCodeAtPosition();
 
             goto ParseDecimal;
         }
         else
         {
-            numDigits = ReadInt(out intValue, out overflow, out hasSeparator, radix: 10, allowSeparators);
+            numDigits = ReadInt(out intValue, out overflow, radix: 10, separator);
             Debug.Assert(numDigits > 0);
             nextCh = CharCodeAtPosition();
         }
@@ -1051,7 +1092,9 @@ internal sealed partial class Tokenizer : ITokenizer
             else
             {
                 slice = _input.SliceBetween(start, _position);
-                val = ParseIntToBigInteger(slice, radix: 10);
+                numDigits = ParseIntToBigInteger(slice, separator, startsWithZero, out var bigIntegerValue);
+                Debug.Assert(numDigits == slice.Length, $"Invalid decimal big integer: {slice.ToString()}");
+                val = bigIntegerValue;
             }
             ++_position;
 
@@ -1065,31 +1108,46 @@ internal sealed partial class Tokenizer : ITokenizer
         }
 
     ParseDecimal:
-        bool hasSeparator2;
         var integerPartEnd = _position;
 
         if (nextCh == '.')
         {
             ++_position;
-            ReadInt(out _, out _, out hasSeparator2, radix: 10, allowSeparators);
-            hasSeparator = hasSeparator || hasSeparator2;
+            ReadInt(out _, out _, radix: 10, separator);
             nextCh = CharCodeAtPosition();
         }
 
-        if (nextCh is 'e' or 'E')
+        var significandEnd = _position;
+        ulong exponent;
+
+        if ((nextCh | 0x20) == 'e')
         {
             ++_position;
             nextCh = CharCodeAtPosition();
-            if (nextCh is '+' or '-')
+
+            var isNegativeExponent = nextCh == '-';
+            if (isNegativeExponent || nextCh == '+')
             {
                 ++_position;
             }
-            if (!(ReadInt(out _, out _, out hasSeparator2, radix: 10, allowSeparators) > 0))
+            if (!(ReadInt(out exponent, out _, radix: 10, separator) > 0))
             {
                 // Raise(start, "Invalid number"); // original acornjs error reporting
                 Unexpected(start);
             }
-            hasSeparator = hasSeparator || hasSeparator2;
+
+            if (isNegativeExponent)
+            {
+                exponent = exponent <= unchecked((ulong)long.MinValue) ? (ulong)-(long)exponent : unchecked((ulong)long.MinValue);
+            }
+            else if (exponent > long.MaxValue)
+            {
+                exponent = long.MaxValue;
+            }
+        }
+        else
+        {
+            exponent = 0;
         }
 
         if (startsWithZero && numDigits > 1)
@@ -1106,12 +1164,14 @@ internal sealed partial class Tokenizer : ITokenizer
 
         if (!overflow && _position - integerPartEnd <= 1) // no need to reparse literals like 10.
         {
-            val = (double)intValue;
+            val = UInt64ToDouble(intValue);
         }
         else
         {
-            slice = _input.SliceBetween(start, _position);
-            val = ParseFloatToDouble(slice, hasSeparator, this);
+            slice = _input.SliceBetween(start, significandEnd);
+            numDigits = ParseDecimalToDouble(slice, (long)exponent, separator, startsWithZero, out var doubleValue);
+            Debug.Assert(numDigits == slice.Length, $"Invalid decimal number: {slice.ToString()}");
+            val = doubleValue;
         }
 
         if (IsIdentifierStart(FullCharCodeAtPosition()))
@@ -1547,7 +1607,7 @@ internal sealed partial class Tokenizer : ITokenizer
     private int ReadHexChar(int len, int start, bool isVariableLength = false)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokenize.js > `pp.readHexChar = function`
-        if (ReadInt(out var n, out var overflow, out _, radix: 16, len: len) != len)
+        if (ReadInt(out var n, out var overflow, radix: 16, len: len) != len)
         {
             // InvalidStringToken(errorPos, "Bad character escape sequence"); // original acornjs error reporting
             if (!isVariableLength && len == 2)
@@ -1736,10 +1796,10 @@ internal sealed partial class Tokenizer : ITokenizer
 
     internal void UpdateContext(TokenType previousType)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokencontext.js > `pp.updateContext = function`
+        // https://github.com/acornjs/acorn/blob/8.19.2/acorn/src/tokencontext.js > `pp.updateContext = function`
 
         var currentType = _type;
-        if (currentType.Keyword is not null && previousType == TokenType.Dot)
+        if (currentType.Keyword is not null && (previousType == TokenType.Dot || previousType == TokenType.QuestionDot))
         {
             _expressionAllowed = false;
         }
@@ -1927,10 +1987,12 @@ internal sealed partial class Tokenizer : ITokenizer
 
     internal static void UpdateContext_Name(Tokenizer tokenizer, TokenType previousType)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokencontext.js > `tt.name.updateContext = function`
+        // https://github.com/acornjs/acorn/blob/8.19.2/acorn/src/tokencontext.js > `tt.name.updateContext = function`
 
         var allowed = false;
-        if (tokenizer._options._ecmaVersion >= EcmaVersion.ES6 && previousType != TokenType.Dot && tokenizer._value.Value is string value)
+        if (tokenizer._options._ecmaVersion >= EcmaVersion.ES6
+            && previousType != TokenType.Dot && previousType != TokenType.QuestionDot
+            && tokenizer._value.Value is string value)
         {
             if (value == "of" && !tokenizer._expressionAllowed ||
                 value == "yield" && tokenizer.InGeneratorContext())
@@ -2000,6 +2062,256 @@ internal sealed partial class Tokenizer : ITokenizer
             ? new SyntaxError(code, message, pos, loc, _sourceFile)
             : errorFactory(code, message, pos, loc, _sourceFile);
         return _options._errorHandler.TolerateError(error, _options._tolerant);
+    }
+
+    #region Public static helpers
+
+    /// <summary>
+    /// Returns whether the specified string is an ECMAScript <see href="https://tc39.es/ecma262/#prod-NullLiteral">null literal</see>.
+    /// </summary>
+    /// <param name="s">The span of characters to check.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> is the null literal; otherwise, <see langword="false"/>.</returns>
+    public static bool IsNull(ReadOnlySpan<char> s)
+    {
+        return s is "null";
+    }
+
+    /// <summary>
+    /// Tries to parse an ECMAScript <see href="https://tc39.es/ecma262/#prod-BooleanLiteral">boolean literal</see>
+    /// into its <see cref="bool"/> equivalent.
+    /// </summary>
+    /// <param name="s">The span of characters to parse.</param>
+    /// <param name="value">When this method returns, contains the result of successfully parsing <paramref name="s"/>, or an undefined value on failure.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was successfully parsed; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParseBoolean(ReadOnlySpan<char> s, out bool value)
+    {
+        if (s is "false")
+        {
+            value = false;
+        }
+        else if (s is "true")
+        {
+            value = true;
+        }
+        else
+        {
+            value = default;
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Tries to parse an ECMAScript <see href="https://tc39.es/ecma262/#prod-DecimalLiteral">decimal number literal</see>
+    /// into its <see cref="double"/> equivalent.
+    /// </summary>
+    /// <remarks>
+    /// For performance reasons, no check is performed to determine whether an integer part with a leading zero is an octal number.
+    /// (However, separator characters in an integer part with a leading zero are treated as invalid.)
+    /// </remarks>
+    /// <param name="s">The span of characters to parse.</param>
+    /// <param name="allowSeparator">Controls whether the '_' separator character is allowed.</param>
+    /// <param name="value">When this method returns, contains the result of successfully parsing <paramref name="s"/>, or an undefined value on failure.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was successfully parsed; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParseDecimalNumber(ReadOnlySpan<char> s, bool allowSeparator, out double value)
+    {
+        if (s.IsEmpty)
+        {
+            value = default;
+            return false;
+        }
+
+        var separator = allowSeparator ? (byte)'_' : (byte)'0'; // '0' indicates that separators are not allowed
+        var startsWithZero = s[0] == '0';
+        return ParseDecimalToDouble(s, literalExponent: null, separator, startsWithZero, out value) == s.Length;
+    }
+
+    /// <summary>
+    /// Tries to parse an ECMAScript <see href="https://tc39.es/ecma262/#prod-NumericLiteral">numeric literal</see> (except for BigInt literals)
+    /// into its <see cref="double"/> equivalent.
+    /// </summary>
+    /// <param name="s">The span of characters to parse.</param>
+    /// <param name="allowSeparator">Controls whether the '_' separator character is allowed. (Ignored for legacy octal integer literals.)</param>
+    /// <param name="strict">Controls whether parsing follows strict mode rules. (If <see langword="true"/>, legacy octal integer literals are treated as invalid.)</param>
+    /// <param name="value">When this method returns, contains the result of successfully parsing <paramref name="s"/>, or an undefined value on failure.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was successfully parsed; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParseNumber(ReadOnlySpan<char> s, bool allowSeparator, bool strict, out double value)
+    {
+        if (s.IsEmpty)
+        {
+            goto InvalidFormat;
+        }
+
+        byte separator;
+        var startsWithZero = s[0] == '0';
+
+        if (startsWithZero)
+        {
+            if (s.Length < 2 || s.Length == 2 && s[1] == '.')
+            {
+                value = 0;
+                return true;
+            }
+
+            if (RemovePrefix(ref s, s[1], out var radix))
+            {
+                if (s.IsEmpty)
+                {
+                    goto InvalidFormat;
+                }
+
+                separator = allowSeparator ? (byte)'_' : (byte)'0'; // '0' indicates that separators are not allowed
+                return ParseRadixIntToDouble(s, radix, separator, out value) == s.Length;
+            }
+            else if (!strict)
+            {
+                var numDigits = ParseRadixIntToDouble(s, radix: 8, separator: (byte)'0', out var tmp);
+                if (numDigits == s.Length)
+                {
+                    value = tmp;
+                    return true;
+                }
+
+                char ch;
+                numDigits = ~numDigits;
+                if ((uint)numDigits >= (uint)s.Length
+                    || (ch = s[numDigits]) is not ('8' or '9') && (numDigits > 1 || ch != '.'))
+                {
+                    goto InvalidFormat;
+                }
+            }
+            else if (s[1] != '.')
+            {
+                goto InvalidFormat;
+            }
+        }
+
+        separator = allowSeparator ? (byte)'_' : (byte)'0'; // '0' indicates that separators are not allowed
+        return ParseDecimalToDouble(s, literalExponent: null, separator, startsWithZero, out value) == s.Length;
+
+    InvalidFormat:
+        value = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Tries to parse an ECMAScript <see href="https://tc39.es/ecma262/#prod-DecimalBigIntegerLiteral">decimal BigInt literal</see>
+    /// or <see href="https://tc39.es/ecma262/#prod-NonDecimalIntegerLiteral">non-decimal BigInt literal</see> into its <see cref="BigInteger"/> equivalent.
+    /// </summary>
+    /// <param name="s">The span of characters to parse.</param>
+    /// <param name="allowSeparator">Controls whether the '_' separator character is allowed.</param>
+    /// <param name="value">When this method returns, contains the result of successfully parsing <paramref name="s"/>, or an undefined value on failure.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was successfully parsed; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParseBigInt(ReadOnlySpan<char> s, bool allowSeparator, out BigInteger value)
+    {
+        int endIndex;
+        if (s.Length < 2 || s[endIndex = s.Length - 1] != 'n')
+        {
+            goto InvalidFormat;
+        }
+
+        s = s.Slice(0, endIndex);
+
+        byte separator;
+        var startsWithZero = s[0] == '0';
+
+        if (startsWithZero)
+        {
+            if (s.Length < 2)
+            {
+                value = 0;
+                return true;
+            }
+
+            if (RemovePrefix(ref s, s[1], out var radix))
+            {
+                if (s.IsEmpty)
+                {
+                    goto InvalidFormat;
+                }
+
+                separator = allowSeparator ? (byte)'_' : (byte)'0'; // '0' indicates that separators are not allowed
+                return ParseRadixIntToBigInteger(s, radix, separator, out value) == s.Length;
+            }
+            else
+            {
+                goto InvalidFormat;
+            }
+        }
+
+        separator = allowSeparator ? (byte)'_' : (byte)'0'; // '0' indicates that separators are not allowed
+        return ParseIntToBigInteger(s, separator, startsWithZero, out value) == s.Length;
+
+    InvalidFormat:
+        value = default;
+        return false;
+    }
+
+    private static bool RemovePrefix(ref ReadOnlySpan<char> s, char ch, out byte radix)
+    {
+        switch (ch | 0x20)
+        {
+            case 'x':
+                radix = 16;
+                break;
+            case 'o':
+                radix = 8;
+                break;
+            case 'b':
+                radix = 2;
+                break;
+            default:
+                radix = 8;
+                return false;
+        }
+
+        s = s.Slice(2);
+        return true;
+    }
+
+    /// <summary>
+    /// Tries to parse an ECMAScript <see href="https://tc39.es/ecma262/#prod-StringLiteral">string literal</see> into its <see cref="string"/> equivalent.
+    /// </summary>
+    /// <param name="s">The span of characters to parse.</param>
+    /// <param name="strict">Controls whether parsing follows strict mode rules.</param>
+    /// <param name="value">When this method returns, contains the result of successfully parsing <paramref name="s"/>, or an undefined value on failure.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was successfully parsed; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParseString(ReadOnlySpan<char> s, bool strict, [NotNullWhen(true)] out string? value)
+    {
+        char ch;
+        if (s.Length < 2 || (ch = s[0]) is not ('\'' or '"') || s[s.Length - 1] != ch)
+        {
+            goto InvalidFormat;
+        }
+
+        var tokenizer = Interlocked.Exchange(ref s_cachedInstanceForStringParsing, value: null) ?? new Tokenizer(string.Empty, new TokenizerOptions());
+        try
+        {
+            tokenizer.ResetInternal(s.ToString(), 0, s.Length, SourceType.Unknown, sourceFile: null);
+            tokenizer._strict = strict;
+
+            tokenizer.ReadString(ch);
+            Debug.Assert(tokenizer._value.Value is not null);
+            value = (string)tokenizer._value.Value!;
+        }
+        catch (ParseErrorException)
+        {
+            goto InvalidFormat;
+        }
+        finally
+        {
+            tokenizer._value = default;
+            tokenizer._stringPool = default;
+            tokenizer.ReleaseReferencesAndLargeBuffers();
+            Volatile.Write(ref s_cachedInstanceForStringParsing, tokenizer);
+        }
+
+        return true;
+
+    InvalidFormat:
+        value = default;
+        return false;
     }
 
     /// <summary>
@@ -2102,6 +2414,8 @@ internal sealed partial class Tokenizer : ITokenizer
             Volatile.Write(ref s_cachedInstanceForRegExpParsing, tokenizer);
         }
     }
+
+    #endregion
 
     internal interface IExtension
     {

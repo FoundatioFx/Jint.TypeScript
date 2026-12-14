@@ -2612,6 +2612,10 @@
     "source": "var answer = 42,\n"
   },
   {
+    "name": "statement/variable/let_html_comments_vs_asi_5.js",
+    "source": "let x --\u003E a\n = 1"
+  },
+  {
     "name": "statement/while/invalid-decl-async-fun.js",
     "source": "while (false) async function f() {}\n"
   },

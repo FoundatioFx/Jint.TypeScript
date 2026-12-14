@@ -4,47 +4,47 @@
     "net10.0": {
       "Acornima": {
         "type": "Direct",
-        "requested": "[1.8.0, )",
-        "resolved": "1.8.0",
-        "contentHash": "ZtcK7lu5LZZH5qDWfeUdBn/WXChWQjGdpB9sSFOJPyqnODGSMS1wqBoONP7GXzQRPHKoV8byWZT4EeBPI69ODQ=="
+        "requested": "[1.9.4, )",
+        "resolved": "1.9.4",
+        "contentHash": "V0NJHuNoenRiqgcakd4Eiawjb5+Atkfz+E+AHrNQolkbM9I5MPi4II1BIORQrsYYEHn0fxP0ERWok3mZkeTYLw=="
       },
       "Jint": {
         "type": "Direct",
-        "requested": "[5.0.0-preview-2069, )",
-        "resolved": "5.0.0-preview-2069",
-        "contentHash": "8DaslCRpB93z3DqsjHYed2SzqvwnwTQGcwg50QT55HCoCzjx72EDsfKlHJPV6GvtcrLxcUC4mv10C7USvXutYw==",
+        "requested": "[5.0.0-preview.2640, )",
+        "resolved": "5.0.0-preview.2640",
+        "contentHash": "CHLCddOta9wR41Ssp8HFpHkqLjrGVaWCpFMakA/SvIIAld2DlC76hSHzpXFf0lWSftYyu5vzPXYdzmm9sjG65w==",
         "dependencies": {
-          "Acornima": "1.8.0"
+          "Acornima": "1.9.2"
         }
       },
       "MinVer": {
         "type": "Direct",
-        "requested": "[7.0.0, )",
-        "resolved": "7.0.0",
-        "contentHash": "2lMTCQl5bGP4iv0JNkockPnyllC6eHLz+CoK2ICvalvHod+exXSxueu9hq+zNkU7bZBJf8wMfeRC/Edn8AGmEg=="
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "AJy/KVjXgUbgjf6HiI8wAk4DSSq0SCmvXQF8aU6IB+pnIQq+YJvofvMczug2hqO8yEvnQY557ryew66KPpyCsA=="
       }
     },
     "net8.0": {
       "Acornima": {
         "type": "Direct",
-        "requested": "[1.8.0, )",
-        "resolved": "1.8.0",
-        "contentHash": "ZtcK7lu5LZZH5qDWfeUdBn/WXChWQjGdpB9sSFOJPyqnODGSMS1wqBoONP7GXzQRPHKoV8byWZT4EeBPI69ODQ=="
+        "requested": "[1.9.4, )",
+        "resolved": "1.9.4",
+        "contentHash": "V0NJHuNoenRiqgcakd4Eiawjb5+Atkfz+E+AHrNQolkbM9I5MPi4II1BIORQrsYYEHn0fxP0ERWok3mZkeTYLw=="
       },
       "Jint": {
         "type": "Direct",
-        "requested": "[5.0.0-preview-2069, )",
-        "resolved": "5.0.0-preview-2069",
-        "contentHash": "8DaslCRpB93z3DqsjHYed2SzqvwnwTQGcwg50QT55HCoCzjx72EDsfKlHJPV6GvtcrLxcUC4mv10C7USvXutYw==",
+        "requested": "[5.0.0-preview.2640, )",
+        "resolved": "5.0.0-preview.2640",
+        "contentHash": "CHLCddOta9wR41Ssp8HFpHkqLjrGVaWCpFMakA/SvIIAld2DlC76hSHzpXFf0lWSftYyu5vzPXYdzmm9sjG65w==",
         "dependencies": {
-          "Acornima": "1.8.0"
+          "Acornima": "1.9.2"
         }
       },
       "MinVer": {
         "type": "Direct",
-        "requested": "[7.0.0, )",
-        "resolved": "7.0.0",
-        "contentHash": "2lMTCQl5bGP4iv0JNkockPnyllC6eHLz+CoK2ICvalvHod+exXSxueu9hq+zNkU7bZBJf8wMfeRC/Edn8AGmEg=="
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "AJy/KVjXgUbgjf6HiI8wAk4DSSq0SCmvXQF8aU6IB+pnIQq+YJvofvMczug2hqO8yEvnQY557ryew66KPpyCsA=="
       }
     }
   }

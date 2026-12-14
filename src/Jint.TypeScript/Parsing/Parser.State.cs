@@ -23,6 +23,9 @@ internal partial class Parser
     private int _potentialArrowAt;
     private int _forInitPosition;
 
+    // Used to distinguish potential statement labels
+    private int _statementStart;
+
     // Positions to delayed-check that yield/await does not exist in default parameters.
     private int _yieldPosition, _awaitPosition, _awaitIdentifierPosition;
 
@@ -61,7 +64,7 @@ internal partial class Parser
         if (_inModule)
         {
             _topLevelAwaitAllowed = ecmaVersion >= EcmaVersion.ES13;
-            _functionsAsVarInScopeFlags = ScopeFlags.Function;
+            _functionsAsVarInScopeFlags = ScopeFlags.Var & ~ScopeFlags.Top;
         }
         else
         {
@@ -69,7 +72,7 @@ internal partial class Parser
             // The spec says:
             // > At the top level of a function, or script, function declarations are
             // > treated like var declarations rather than like lexical declarations.
-            _functionsAsVarInScopeFlags = ScopeFlags.Function | ScopeFlags.Top;
+            _functionsAsVarInScopeFlags = ScopeFlags.Var;
         }
 
         if (_exports is not null)
@@ -98,7 +101,7 @@ internal partial class Parser
 
         GetIsReservedWord(_inModule, ecmaVersion, allowReserved, out _isReservedWord, out _isReservedWordBind);
 
-        _potentialArrowAt = -1;
+        _potentialArrowAt = _statementStart = -1;
         _forInitPosition = _yieldPosition = _awaitPosition = _awaitIdentifierPosition = 0;
 
         _labels.Clear();
@@ -346,10 +349,10 @@ internal partial class Parser
         get => (CurrentVarScope._flags & ScopeFlags.ClassStaticBlock) != 0;
     }
 
-    private bool InClassFieldInit
+    private bool InClassStaticBlockOrFieldInitOrNestedArrow
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => (CurrentThisScope._flags & ScopeFlags.InClassFieldInit) != 0;
+        get => (CurrentThisScope._flags & (ScopeFlags.ClassStaticBlock | ScopeFlags.InClassFieldInit)) != 0;
     }
 
     private enum LabelKind : byte

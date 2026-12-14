@@ -1,5 +1,5 @@
 diff --git a/Parser.Expression.cs b/Parser.Expression.cs
-index 099f7cd..46cd958 100644
+index 65cbf0b..b0d6e73 100644
 --- a/Parser.Expression.cs
 +++ b/Parser.Expression.cs
 @@ -207,7 +207,7 @@ internal partial class Parser
@@ -11,7 +11,7 @@ index 099f7cd..46cd958 100644
          {
              _potentialArrowAt = _tokenizer._start;
          }
-@@ -306,6 +306,9 @@ internal partial class Parser
+@@ -316,6 +316,9 @@ internal partial class Parser
  
          if (_tokenizer._type == TokenType.Question && !(expr.Type == NodeType.ArrowFunctionExpression && expr.Range.Start == startMarker.Index))
          {
@@ -21,11 +21,13 @@ index 099f7cd..46cd958 100644
              Next();
  
              var consequent = ParseMaybeAssign(ref NullRef<DestructuringErrors>());
-@@ -350,8 +353,14 @@ internal partial class Parser
+@@ -360,10 +363,15 @@ internal partial class Parser
  
          int prec;
          // NOTE: TokenType.Precedence defaults to -1 for non-binary operator tokens.
--        while ((prec = _tokenizer._type.Precedence) > minPrec && ((context & ExpressionContext.ForInit) == 0 || _tokenizer._type != TokenType.In))
+-        while ((prec = _tokenizer._type.Precedence) > minPrec
+-            && ((context & ExpressionContext.ForInit) == 0 || _tokenizer._type != TokenType.In)
+-            && (_tokenizer._type.Keyword is null || !_tokenizer._containsEscape || _tokenizer._lastTokenEndLocation.Line == _tokenizer._startLocation.Line))
 +        while (true)
          {
 +            if (IsAssertionOperator(minPrec))
@@ -33,11 +35,12 @@ index 099f7cd..46cd958 100644
 +                left = ParseAssertionWithExponentiation(leftStartMarker, left, context);
 +                continue;
 +            }
-+            if ((prec = _tokenizer._type.Precedence) <= minPrec || ((context & ExpressionContext.ForInit) != 0 && _tokenizer._type == TokenType.In)) break;
++            if ((prec = _tokenizer._type.Precedence) <= minPrec || ((context & ExpressionContext.ForInit) != 0 && _tokenizer._type == TokenType.In)
++                || (_tokenizer._type.Keyword is not null && _tokenizer._containsEscape && _tokenizer._lastTokenEndLocation.Line != _tokenizer._startLocation.Line)) break;
              Operator op;
              bool coalesce;
              var logical = _tokenizer._type == TokenType.LogicalOr || _tokenizer._type == TokenType.LogicalAnd;
-@@ -701,6 +710,11 @@ internal partial class Parser
+@@ -713,6 +721,11 @@ internal partial class Parser
  
          for (; ; )
          {
@@ -49,7 +52,7 @@ index 099f7cd..46cd958 100644
              var element = ParseSubscript(startMarker, baseExpr, noCalls, maybeAsyncArrow, ref optionalChainPos, ref hasCall, context);
  
              if (ReferenceEquals(element, baseExpr) || element.Type == NodeType.ArrowFunctionExpression)
-@@ -743,6 +757,12 @@ internal partial class Parser
+@@ -756,6 +769,12 @@ internal partial class Parser
              }
          }
  
@@ -62,7 +65,7 @@ index 099f7cd..46cd958 100644
          var computed = Eat(TokenType.BracketLeft);
          if (computed
              || (optional && _tokenizer._type != TokenType.ParenLeft && _tokenizer._type != TokenType.BackQuote)
-@@ -788,7 +808,7 @@ internal partial class Parser
+@@ -801,7 +820,7 @@ internal partial class Parser
  
              NodeList<Expression> exprList = ParseExprList(close: TokenType.ParenRight,
                  allowTrailingComma: _tokenizerOptions._ecmaVersion >= EcmaVersion.ES8, allowEmptyItem: false,
@@ -71,7 +74,7 @@ index 099f7cd..46cd958 100644
  
              if (maybeAsyncArrow && !optional && !CanInsertSemicolon() && Eat(TokenType.Arrow))
              {
-@@ -806,6 +826,8 @@ internal partial class Parser
+@@ -819,6 +838,8 @@ internal partial class Parser
                  return ParseArrowExpression(startMarker, exprList.AsNodes()!, isAsync: true, context);
              }
  
@@ -80,7 +83,7 @@ index 099f7cd..46cd958 100644
              CheckExpressionErrors(ref destructuringErrors, andThrow: true);
  
              if (oldYieldPos != 0)
-@@ -898,7 +920,7 @@ internal partial class Parser
+@@ -911,7 +932,7 @@ internal partial class Parser
  
                      case Keyword.Function:
                          Next();
@@ -89,16 +92,16 @@ index 099f7cd..46cd958 100644
  
                      case Keyword.Class:
                          Next();
-@@ -922,7 +944,7 @@ internal partial class Parser
-                 if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && !containsEsc && id.Name == "async" && !CanInsertSemicolon() && Eat(TokenType.Function))
+@@ -936,7 +957,7 @@ internal partial class Parser
                  {
                      _tokenizer.OverrideContext(TokenContext.FunctionInExpression);
+                     Next();
 -                    return (FunctionExpression)ParseFunction(startMarker, FunctionOrClassFlags.None, isAsync: true, context & ~ExpressionContext.ForNew);
 +                    return (FunctionExpression)ParseFunction(startMarker, FunctionOrClassFlags.None, isAsync: true, context & ~ExpressionContext.ForNew)!;
                  }
  
                  if (canBeArrow && !CanInsertSemicolon())
-@@ -969,8 +991,8 @@ internal partial class Parser
+@@ -983,8 +1004,8 @@ internal partial class Parser
                      ? Tokenizer.DeduplicateString(_tokenizer._input.SliceBetween(_tokenizer._start, _tokenizer._end), ref _tokenizer._stringPool)
                      : _tokenizer._type.Label;
                  Literal literal = _tokenizer._type.Kind == TokenKind.NullLiteral
@@ -109,7 +112,7 @@ index 099f7cd..46cd958 100644
                  Next();
                  return FinishNode(startMarker, literal);
  
-@@ -978,25 +1000,24 @@ internal partial class Parser
+@@ -992,25 +1013,24 @@ internal partial class Parser
              case TokenKind.NumericLiteral:
              case TokenKind.BigIntLiteral:
              case TokenKind.RegExpLiteral:
@@ -146,7 +149,7 @@ index 099f7cd..46cd958 100644
              case TokenKind.Punctuator when _tokenizer._type == TokenType.ParenLeft:
                  canBeArrow = _potentialArrowAt == _tokenizer._start;
                  expr = ParseParenAndDistinguishExpression(canBeArrow, context & ~ExpressionContext.ForNew);
-@@ -1241,11 +1262,11 @@ internal partial class Parser
+@@ -1255,11 +1275,11 @@ internal partial class Parser
      }
  
      [MethodImpl((MethodImplOptions)512  /* AggressiveOptimization */)]
@@ -160,7 +163,7 @@ index 099f7cd..46cd958 100644
          Expression val;
  
          if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES6)
-@@ -1262,6 +1283,7 @@ internal partial class Parser
+@@ -1276,6 +1296,7 @@ internal partial class Parser
              _yieldPosition = _awaitPosition = 0;
  
              var spreadStart = -1;
@@ -168,25 +171,25 @@ index 099f7cd..46cd958 100644
  
              var first = true;
              var allowTrailingComma = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES8;
-@@ -1308,7 +1330,7 @@ internal partial class Parser
+@@ -1322,7 +1343,7 @@ internal partial class Parser
                      // We deviate a bit from the original acornjs implementation here to
                      // make the parsing of non-async and async arrow functions consistent.
                      // (The comma after rest element case is checked by CheckPatternErrors below.)
--                    parameters.Add(ParseSpread(ref destructuringErrors));
-+                    parameters.Add(ParseArrowParameterAnnotation(ParseSpread(ref destructuringErrors), ref typedParameters));
+-                    exprList.Add(ParseSpread(ref destructuringErrors));
++                    exprList.Add(ParseArrowParameterAnnotation(ParseSpread(ref destructuringErrors), ref typedParameters));
                      if (_tokenizer._type == TokenType.Comma && destructuringErrors.GetTrailingComma() < 0)
                      {
                          // As opposed to the original acornjs implementation, we report the position of the rest element.
-@@ -1317,7 +1339,7 @@ internal partial class Parser
+@@ -1331,7 +1352,7 @@ internal partial class Parser
                  }
                  else
                  {
--                    parameters.Add(ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default));
-+                    parameters.Add(ParseArrowParameterAnnotation(ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default), ref typedParameters));
+-                    exprList.Add(ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default));
++                    exprList.Add(ParseArrowParameterAnnotation(ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default), ref typedParameters));
                  }
              }
  
-@@ -1325,6 +1347,7 @@ internal partial class Parser
+@@ -1339,6 +1360,7 @@ internal partial class Parser
  
              Expect(TokenType.ParenRight);
  
@@ -194,16 +197,16 @@ index 099f7cd..46cd958 100644
              if (canBeArrow && !CanInsertSemicolon() && Eat(TokenType.Arrow))
              {
                  CheckPatternErrors(ref destructuringErrors, isAssign: false);
-@@ -1335,6 +1358,8 @@ internal partial class Parser
-                 return ParseArrowExpression(startMarker, ParserNodeList.From(ref parameters), isAsync: false, context);
+@@ -1349,6 +1371,8 @@ internal partial class Parser
+                 return ParseArrowExpression(startMarker, ParserNodeList.From(ref exprList).AsNodes()!, isAsync: false, context);
              }
  
 +            if (typedParameters) TypeScriptError("ExpectedArrow", "Typed parameters require an arrow function");
 +
              // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
-             if (parameters.Count == 0)
+             if (exprList.Count == 0)
              {
-@@ -1663,7 +1688,8 @@ internal partial class Parser
+@@ -1672,7 +1696,8 @@ internal partial class Parser
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseGetterSetter = function`
  
          key = ParsePropertyName(out computed);
@@ -213,7 +216,7 @@ index 099f7cd..46cd958 100644
  
          if (kind == PropertyKind.Get)
          {
-@@ -1709,7 +1735,7 @@ internal partial class Parser
+@@ -1718,7 +1743,7 @@ internal partial class Parser
              kind = PropertyKind.Init;
              method = shorthand = false;
          }
@@ -222,7 +225,7 @@ index 099f7cd..46cd958 100644
          {
              if (isPattern)
              {
-@@ -1720,7 +1746,7 @@ internal partial class Parser
+@@ -1729,7 +1754,7 @@ internal partial class Parser
              kind = PropertyKind.Init;
              method = true;
              shorthand = false;
@@ -231,7 +234,7 @@ index 099f7cd..46cd958 100644
          }
          else if (!isPattern && !containsEsc && !computed
              && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES5 && key is Identifier { Name: "get" or "set" } identifier
-@@ -1822,7 +1848,7 @@ internal partial class Parser
+@@ -1831,7 +1856,7 @@ internal partial class Parser
      }
  
      // Parse object or class method.
@@ -240,7 +243,7 @@ index 099f7cd..46cd958 100644
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseMethod = function`
  
-@@ -1839,10 +1865,19 @@ internal partial class Parser
+@@ -1848,10 +1873,19 @@ internal partial class Parser
  
          EnterScope(FunctionFlags(isAsync, isGenerator) | superFlags);
  
@@ -261,7 +264,7 @@ index 099f7cd..46cd958 100644
          var scope = ParseFunctionBody(id: null, parameters, isArrowFunction: false, isMethod: true, ExpressionContext.Default, out _, out var body);
  
          _yieldPosition = oldYieldPos;
-@@ -1966,12 +2001,13 @@ internal partial class Parser
+@@ -1975,12 +2009,13 @@ internal partial class Parser
      // `allowEmpty` can be turned on to allow subsequent commas with
      // nothing in between them to be parsed as `null` (which is needed
      // for array literals).
@@ -276,7 +279,7 @@ index 099f7cd..46cd958 100644
          while (!Eat(close))
          {
              if (!first)
-@@ -2013,9 +2049,13 @@ internal partial class Parser
+@@ -2022,9 +2057,13 @@ internal partial class Parser
                  element = ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default);
              }
  
@@ -291,7 +294,7 @@ index 099f7cd..46cd958 100644
      }
  
 diff --git a/Parser.Helpers.cs b/Parser.Helpers.cs
-index 5c411d3..949d47f 100644
+index b512bcb..5b091b9 100644
 --- a/Parser.Helpers.cs
 +++ b/Parser.Helpers.cs
 @@ -14,6 +14,7 @@ internal partial class Parser
@@ -346,10 +349,10 @@ index 5c411d3..949d47f 100644
          _recursionDepth--;
          return node;
 diff --git a/Parser.LVal.cs b/Parser.LVal.cs
-index 927972a..d9151f8 100644
+index 124dfb3..fae9688 100644
 --- a/Parser.LVal.cs
 +++ b/Parser.LVal.cs
-@@ -32,6 +32,7 @@ internal partial class Parser
+@@ -30,6 +30,7 @@ internal partial class Parser
              NodeList<Node?> convertedNodes;
  
          Reenter:
@@ -357,7 +360,7 @@ index 927972a..d9151f8 100644
              switch (node.Type)
              {
                  case NodeType.Identifier:
-@@ -311,12 +312,18 @@ internal partial class Parser
+@@ -310,12 +311,18 @@ internal partial class Parser
          return ExitRecursion(node);
      }
  
@@ -377,7 +380,7 @@ index 927972a..d9151f8 100644
          while (!Eat(close))
          {
              if (!first)
-@@ -341,6 +348,7 @@ internal partial class Parser
+@@ -340,6 +347,7 @@ internal partial class Parser
              else if (_tokenizer._type == TokenType.Ellipsis)
              {
                  var rest = ParseRestBinding();
@@ -385,7 +388,7 @@ index 927972a..d9151f8 100644
                  elements.Add(rest);
                  if (_tokenizer._type == TokenType.Comma)
                  {
-@@ -366,7 +374,9 @@ internal partial class Parser
+@@ -365,7 +373,9 @@ internal partial class Parser
                  // this function is not called from elsewhere, so we inline it to keep the call stack shallow.
                  // elements.Add(ParseAssignableListItem());
                  var startMarker = StartNode();
@@ -396,7 +399,7 @@ index 927972a..d9151f8 100644
              }
          }
  
-@@ -464,6 +474,7 @@ internal partial class Parser
+@@ -479,6 +489,7 @@ internal partial class Parser
          Debug.Assert(!isBind || !allowCall);
  
      Reenter:
@@ -405,7 +408,7 @@ index 927972a..d9151f8 100644
          {
              case NodeType.Identifier:
 diff --git a/Parser.Statement.cs b/Parser.Statement.cs
-index cdb7431..28ef88d 100644
+index e85c046..823cd8b 100644
 --- a/Parser.Statement.cs
 +++ b/Parser.Statement.cs
 @@ -25,11 +25,12 @@ internal partial class Parser
@@ -439,7 +442,7 @@ index cdb7431..28ef88d 100644
 -    private Statement ParseStatement(StatementContext context, bool topLevel = false)
 +    private Statement? ParseStatementListItem(StatementContext context, bool topLevel = false)
      {
-         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseStatement = function`
+         // https://github.com/acornjs/acorn/blob/ffadf59c5716832a93cf2ecfb868c0a523bc5623/acorn/src/statement.js > `pp.parseStatement = function`
  
 @@ -220,6 +222,12 @@ internal partial class Parser
          TokenType startType;
@@ -454,25 +457,25 @@ index cdb7431..28ef88d 100644
          if (IsLet(context))
          {
              startType = TokenType.Var;
-@@ -743,7 +751,7 @@ internal partial class Parser
+@@ -725,7 +733,7 @@ internal partial class Parser
          return null;
      }
  
--    private FunctionDeclaration ParseFunctionStatement(in Marker startMarker, bool isAsync, bool declarationPosition)
-+    private FunctionDeclaration? ParseFunctionStatement(in Marker startMarker, bool isAsync, bool declarationPosition)
+-    private FunctionDeclaration ParseFunctionStatement(in Marker startMarker, bool isAsync, StatementContext context)
++    private FunctionDeclaration? ParseFunctionStatement(in Marker startMarker, bool isAsync, StatementContext context)
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseFunctionStatement = function`
  
-@@ -751,7 +759,7 @@ internal partial class Parser
-         var flags = declarationPosition
-             ? FunctionOrClassFlags.Statement
-             : FunctionOrClassFlags.Statement | FunctionOrClassFlags.HangingStatement;
+@@ -773,7 +781,7 @@ internal partial class Parser
+ 
+         Next();
+ 
 -        return (FunctionDeclaration)ParseFunction(startMarker, flags, isAsync);
 +        return (FunctionDeclaration?)ParseFunction(startMarker, flags, isAsync);
      }
  
      private ClassDeclaration ParseClassStatement(in Marker startMarker)
-@@ -854,7 +862,9 @@ internal partial class Parser
+@@ -876,7 +884,9 @@ internal partial class Parser
              var consequent = new ArrayList<Statement>();
              while (_tokenizer._type != TokenType.BraceRight && _tokenizer._type != TokenType.Case && _tokenizer._type != TokenType.Default)
              {
@@ -483,7 +486,7 @@ index cdb7431..28ef88d 100644
              }
  
              var current = FinishNode(caseStartMarker, new SwitchCase(test, ParserNodeList.From(ref consequent)) { Range = NodeRange(caseStartMarker), Location = NodeLocation(caseStartMarker) });
-@@ -1100,8 +1110,9 @@ internal partial class Parser
+@@ -1122,8 +1132,9 @@ internal partial class Parser
  
          while (_tokenizer._type != TokenType.BraceRight)
          {
@@ -495,7 +498,7 @@ index cdb7431..28ef88d 100644
          }
  
          // NOTE: Strict mode must be exited before the closing brace is consumed because consuming it also reads the token
-@@ -1177,7 +1188,7 @@ internal partial class Parser
+@@ -1199,7 +1210,7 @@ internal partial class Parser
      }
  
      // Parse a list of variable declarations.
@@ -504,7 +507,7 @@ index cdb7431..28ef88d 100644
      {
          // https://github.com/acornjs/acorn/blob/8.15.0/acorn/src/statement.js > `pp.parseVar = function`
  
-@@ -1224,7 +1235,7 @@ internal partial class Parser
+@@ -1248,7 +1259,7 @@ internal partial class Parser
          }
          while (Eat(TokenType.Comma));
  
@@ -513,7 +516,7 @@ index cdb7431..28ef88d 100644
      }
  
      private Node ParseVarId(VariableDeclarationKind kind)
-@@ -1235,14 +1246,15 @@ internal partial class Parser
+@@ -1259,14 +1270,15 @@ internal partial class Parser
              ? ParseIdentifier()
              : ParseBindingAtom();
  
@@ -531,7 +534,7 @@ index cdb7431..28ef88d 100644
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseFunction = function`
  
-@@ -1269,15 +1281,6 @@ internal partial class Parser
+@@ -1293,15 +1305,6 @@ internal partial class Parser
          if (isStatement && ((flags & FunctionOrClassFlags.NullableId) == 0 || _tokenizer._type == TokenType.Name))
          {
              id = ParseIdentifier();
@@ -547,7 +550,7 @@ index cdb7431..28ef88d 100644
          }
          else
          {
-@@ -1297,12 +1300,29 @@ internal partial class Parser
+@@ -1321,12 +1324,29 @@ internal partial class Parser
          }
  
          var parameters = ParseFunctionParams();
@@ -577,7 +580,7 @@ index cdb7431..28ef88d 100644
          return FinishNode<StatementOrExpression>(startMarker, isStatement
              ? new FunctionDeclaration(id, parameters, (FunctionBody)body, generator, isAsync) { Range = NodeRange(startMarker), Location = NodeLocation(startMarker) }
              : new FunctionExpression(id, parameters, (FunctionBody)body, generator, isAsync) { Range = NodeRange(startMarker), Location = NodeLocation(startMarker) },
-@@ -1313,15 +1333,16 @@ internal partial class Parser
+@@ -1337,15 +1357,16 @@ internal partial class Parser
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseFunctionParams = function`
  
@@ -596,7 +599,7 @@ index cdb7431..28ef88d 100644
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseClass = function`
  
-@@ -1331,12 +1352,14 @@ internal partial class Parser
+@@ -1355,12 +1376,14 @@ internal partial class Parser
          _strict = true;
  
          var id = ParseClassId(flags);
@@ -611,7 +614,7 @@ index cdb7431..28ef88d 100644
  
          var privateNameStatusIndex = EnterClassBody();
          var classBodyStartMarker = StartNode();
-@@ -1354,7 +1377,8 @@ internal partial class Parser
+@@ -1378,7 +1401,8 @@ internal partial class Parser
                  continue;
              }
  
@@ -621,7 +624,7 @@ index cdb7431..28ef88d 100644
  
              body.Add(element);
              if (element is MethodDefinition { Kind: PropertyKind.Constructor })
-@@ -1393,7 +1417,7 @@ internal partial class Parser
+@@ -1417,7 +1441,7 @@ internal partial class Parser
              scope);
      }
  
@@ -630,7 +633,7 @@ index cdb7431..28ef88d 100644
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseClassElement = function`
  
-@@ -1406,6 +1430,7 @@ internal partial class Parser
+@@ -1430,6 +1454,7 @@ internal partial class Parser
          string? keyName = null;
          string keyword;
          var kind = PropertyKind.Unknown;
@@ -638,7 +641,7 @@ index cdb7431..28ef88d 100644
  
          isStatic = EatContextual(keyword = "static");
          if (isStatic)
-@@ -1413,6 +1438,7 @@ internal partial class Parser
+@@ -1437,6 +1462,7 @@ internal partial class Parser
              // Parse static init block
              if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES13 && Eat(TokenType.BraceLeft))
              {
@@ -646,7 +649,7 @@ index cdb7431..28ef88d 100644
                  if (hasDecorators)
                  {
                      Raise(startMarker.Index, DecoratorAppliedToStaticBlock);
-@@ -1427,8 +1453,11 @@ internal partial class Parser
+@@ -1451,8 +1477,11 @@ internal partial class Parser
                  keyName = keyword;
                  goto ParseElementName;
              }
@@ -658,7 +661,7 @@ index cdb7431..28ef88d 100644
          isAsync = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && EatContextual(keyword = "async");
          if (isAsync)
          {
-@@ -1491,6 +1520,8 @@ internal partial class Parser
+@@ -1515,6 +1544,8 @@ internal partial class Parser
          bool computed;
          if (keyName is null)
          {
@@ -667,7 +670,7 @@ index cdb7431..28ef88d 100644
              key = ParseClassElementName(out computed);
          }
          else
-@@ -1502,17 +1533,23 @@ internal partial class Parser
+@@ -1526,17 +1557,23 @@ internal partial class Parser
              key = FinishNode(keyStartMarker, new Identifier(keyName) { Range = NodeRange(keyStartMarker), Location = NodeLocation(keyStartMarker) });
          }
  
@@ -693,7 +696,7 @@ index cdb7431..28ef88d 100644
              return ParseClassField(startMarker, key, computed, isStatic, isAccessor, ref decorators);
          }
      }
-@@ -1548,8 +1585,8 @@ internal partial class Parser
+@@ -1572,8 +1609,8 @@ internal partial class Parser
          }
      }
  
@@ -704,7 +707,7 @@ index cdb7431..28ef88d 100644
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseClassMethod = function`
  
-@@ -1590,7 +1627,11 @@ internal partial class Parser
+@@ -1614,7 +1651,11 @@ internal partial class Parser
          }
  
          // Parse value
@@ -717,7 +720,7 @@ index cdb7431..28ef88d 100644
  
          // Check value
          if (kind == PropertyKind.Get)
-@@ -1677,8 +1718,9 @@ internal partial class Parser
+@@ -1701,8 +1742,9 @@ internal partial class Parser
  
          while (!Eat(TokenType.BraceRight))
          {
@@ -729,7 +732,7 @@ index cdb7431..28ef88d 100644
          }
  
          var scope = ExitScope();
-@@ -1716,7 +1758,11 @@ internal partial class Parser
+@@ -1745,7 +1787,11 @@ internal partial class Parser
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseClassSuper = function`
  
@@ -742,7 +745,7 @@ index cdb7431..28ef88d 100644
      }
  
      private int EnterClassBody()
-@@ -1821,10 +1867,11 @@ internal partial class Parser
+@@ -1850,10 +1896,11 @@ internal partial class Parser
  
      // Parses module export declaration.
  
@@ -755,7 +758,7 @@ index cdb7431..28ef88d 100644
          Next();
  
          if (Eat(TokenType.Star))
-@@ -1842,7 +1889,7 @@ internal partial class Parser
+@@ -1871,7 +1918,7 @@ internal partial class Parser
          return ParseExportDeclaration(startMarker, exports);
      }
  
@@ -764,7 +767,7 @@ index cdb7431..28ef88d 100644
      {
          // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseExportDeclaration = function`
  
-@@ -1855,7 +1902,8 @@ internal partial class Parser
+@@ -1884,7 +1931,8 @@ internal partial class Parser
          {
              // export var|const|let|function|class ...
  
@@ -774,7 +777,7 @@ index cdb7431..28ef88d 100644
              if (declaration is FunctionDeclaration functionDeclaration)
              {
                  CheckExport(exports, functionDeclaration.Id!, functionDeclaration.Id!.Start);
-@@ -1892,6 +1940,7 @@ internal partial class Parser
+@@ -1921,6 +1969,7 @@ internal partial class Parser
              }
              else
              {
@@ -782,7 +785,7 @@ index cdb7431..28ef88d 100644
                  for (var i = 0; i < specifiers.Count; i++)
                  {
                      var spec = specifiers[i];
-@@ -1924,13 +1973,13 @@ internal partial class Parser
+@@ -1953,13 +2002,13 @@ internal partial class Parser
          return FinishNode(startMarker, new ExportNamedDeclaration(declaration, specifiers, source, ParserNodeList.From(ref attributes)) { Range = NodeRange(startMarker), Location = NodeLocation(startMarker) });
      }
  
@@ -799,7 +802,7 @@ index cdb7431..28ef88d 100644
          Marker declarationStartMarker;
          var isAsync = false;
  
-@@ -1944,6 +1993,10 @@ internal partial class Parser
+@@ -1973,6 +2022,10 @@ internal partial class Parser
              }
              declaration = ParseFunction(declarationStartMarker, FunctionOrClassFlags.Statement | FunctionOrClassFlags.NullableId, isAsync);
          }
@@ -810,7 +813,7 @@ index cdb7431..28ef88d 100644
          else if (_tokenizer._type == TokenType.Class)
          {
              declarationStartMarker = StartNode();
-@@ -1961,6 +2014,8 @@ internal partial class Parser
+@@ -1990,6 +2043,8 @@ internal partial class Parser
              Semicolon();
          }
  
@@ -819,7 +822,7 @@ index cdb7431..28ef88d 100644
          return FinishNode(startMarker, new ExportDefaultDeclaration(declaration) { Range = NodeRange(startMarker), Location = NodeLocation(startMarker) });
      }
  
-@@ -2082,7 +2137,8 @@ internal partial class Parser
+@@ -2111,7 +2166,8 @@ internal partial class Parser
  
          return _tokenizer._type.Keyword is Keyword.Var or Keyword.Const or Keyword.Class or Keyword.Function
              || IsLet()
@@ -829,7 +832,7 @@ index cdb7431..28ef88d 100644
      }
  
      // Parses a comma-separated list of module exports.
-@@ -2125,6 +2181,7 @@ internal partial class Parser
+@@ -2154,6 +2210,7 @@ internal partial class Parser
                  first = false;
              }
  
@@ -837,7 +840,7 @@ index cdb7431..28ef88d 100644
              nodes.Add(ParseExportSpecifier(exports));
          }
  
-@@ -2328,6 +2385,7 @@ internal partial class Parser
+@@ -2357,6 +2414,7 @@ internal partial class Parser
                  first = false;
              }
  
@@ -845,7 +848,7 @@ index cdb7431..28ef88d 100644
              nodes.Add(ParseImportSpecifier());
          }
  
-@@ -2352,7 +2410,7 @@ internal partial class Parser
+@@ -2381,7 +2439,7 @@ internal partial class Parser
          return ParseIdentifier(liberal: true);
      }
  
@@ -854,7 +857,7 @@ index cdb7431..28ef88d 100644
      {
          if (_tokenizerOptions._ecmaVersion < EcmaVersion.ES5)
          {
-@@ -2366,8 +2424,20 @@ internal partial class Parser
+@@ -2395,8 +2453,20 @@ internal partial class Parser
  
          var body = new ArrayList<Statement>();
          var sawStrict = false;
@@ -876,7 +879,7 @@ index cdb7431..28ef88d 100644
              if (firstRestrictedPos < 0)
              {
                  firstRestrictedPos = _tokenizer.GetCurrentLegacyOctal(out firstRestrictedKind);
-@@ -2506,7 +2576,7 @@ internal partial class Parser
+@@ -2535,7 +2605,7 @@ internal partial class Parser
  
          var valueStartMarker = StartNode();
          var raw = Tokenizer.DeduplicateString(_tokenizer._input.SliceBetween(_tokenizer._start, _tokenizer._end), ref _tokenizer._stringPool, Tokenizer.NonIdentifierDeduplicationThreshold);
@@ -886,10 +889,10 @@ index cdb7431..28ef88d 100644
          value = FinishNode(valueStartMarker, value);
  
 diff --git a/Tokenizer.cs b/Tokenizer.cs
-index cf438d1..fa97551 100644
+index f78a614..c4d2888 100644
 --- a/Tokenizer.cs
 +++ b/Tokenizer.cs
-@@ -647,6 +647,8 @@ internal sealed partial class Tokenizer : ITokenizer
+@@ -682,6 +682,8 @@ internal sealed partial class Tokenizer : ITokenizer
  
      private bool ReadToken_Lt_Gt(int ch)
      {

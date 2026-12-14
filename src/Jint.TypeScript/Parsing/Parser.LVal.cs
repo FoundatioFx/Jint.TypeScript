@@ -19,11 +19,9 @@ internal partial class Parser
     // if possible.
     [return: NotNullIfNotNull(nameof(node))]
     private Node? ToAssignable(Node node, ref DestructuringErrors destructuringErrors, bool isBinding,
-        bool isInPattern = false, bool allowCall = false, LeftHandSideKind lhsKind = LeftHandSideKind.Unknown)
+        bool isInPattern = false, LeftHandSideKind lhsKind = LeftHandSideKind.Unknown)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/lval.js > `pp.toAssignable = function`
-
-        Debug.Assert(!isBinding || !allowCall);
 
         if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES6)
         {
@@ -156,7 +154,8 @@ internal partial class Parser
                 //    RaiseRecoverable(node.Start, "Optional chaining cannot appear in left-hand side");
                 //    break;
 
-                case NodeType.CallExpression when allowCall && !isInPattern:
+                case NodeType.CallExpression when !isInPattern
+                    && (_tokenizerOptions.EcmaVersion < EcmaVersion.ES6 || !_strict && _tokenizerOptions.EcmaVersion >= EcmaVersion.ES17):
                     // Annex B.3.9: In non-strict mode, allow CallExpression as assignment target.
                     // The runtime should throw a ReferenceError instead.
                     break;
@@ -401,6 +400,22 @@ internal partial class Parser
         return FinishNode(startMarker, new AssignmentPattern(left, right) { Range = NodeRange(startMarker), Location = NodeLocation(startMarker) });
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void CheckReservedWordBind(Identifier identifier)
+    {
+        if (_isReservedWordBind(identifier.Name.AsSpan(), _strict))
+        {
+            if (identifier.Name is "eval" or "arguments")
+            {
+                RaiseRecoverable(identifier.Start, StrictEvalArguments);
+            }
+            else
+            {
+                HandleReservedWordError(identifier);
+            }
+        }
+    }
+
     // The following three functions all verify that a node is an lvalue —
     // something that can be bound, or assigned to. In order to do so, they perform
     // a variety of checks:
@@ -480,18 +495,8 @@ internal partial class Parser
             case NodeType.Identifier:
                 var identifier = expr.As<Identifier>();
 
-                if (_isReservedWordBind(identifier.Name.AsSpan(), _strict))
-                {
-                    // RaiseRecoverable(identifier.Start, $"{(isBind ? "Binding " : "Assigning to ")}{identifier.Name} in strict mode"); // original acornjs error reporting
-                    if (identifier.Name is "eval" or "arguments")
-                    {
-                        RaiseRecoverable(identifier.Start, StrictEvalArguments);
-                    }
-                    else
-                    {
-                        HandleReservedWordError(identifier);
-                    }
-                }
+                // RaiseRecoverable(identifier.Start, $"{(isBind ? "Binding " : "Assigning to ")}{identifier.Name} in strict mode"); // original acornjs error reporting
+                CheckReservedWordBind(identifier);
 
                 if (isBind)
                 {
@@ -539,7 +544,8 @@ internal partial class Parser
                 expr = parenthesizedExpression.Expression;
                 goto Reenter;
 
-            case NodeType.CallExpression when allowCall && !isInPattern:
+            case NodeType.CallExpression when allowCall && !isInPattern
+                && (_tokenizerOptions.EcmaVersion < EcmaVersion.ES6 || !_strict && _tokenizerOptions.EcmaVersion >= EcmaVersion.ES17):
                 // Annex B.3.9: In non-strict mode, allow CallExpression as assignment target.
                 // The runtime should throw a ReferenceError instead.
                 // Does NOT apply to logical assignments (&&=, ||=, ??=), which require 'simple' target.

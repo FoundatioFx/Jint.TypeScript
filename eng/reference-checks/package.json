@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "scripts": { "generate": "node generate.mjs" },
-  "devDependencies": { "@babel/parser": "8.0.4", "typescript": "7.0.2" }
+  "devDependencies": { "@babel/parser": "8.1.7", "typescript": "7.0.2" }
 }

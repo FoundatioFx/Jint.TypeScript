@@ -4605,6 +4605,26 @@
     "module": false
   },
   {
+    "name": "statement/variable/let_html_comments_vs_asi_1.js",
+    "source": "let\u003C!-- c\n  x = 1",
+    "module": false
+  },
+  {
+    "name": "statement/variable/let_html_comments_vs_asi_2.js",
+    "source": "let \n\u003C!-- a\n x = 1",
+    "module": false
+  },
+  {
+    "name": "statement/variable/let_html_comments_vs_asi_3.js",
+    "source": "\tlet/*\n        */--\u003E a\n--\u003E b\n\t\u003C!-- c --\u003E\n/* */\u003C!-- d\n// \u003C!-- e\n// --\u003E f\n\tx = 1;",
+    "module": false
+  },
+  {
+    "name": "statement/variable/let_html_comments_vs_asi_4.js",
+    "source": "let --\u003E a\nx = 1",
+    "module": false
+  },
+  {
     "name": "statement/variable/migrated_0000.js",
     "source": "var x",
     "module": false

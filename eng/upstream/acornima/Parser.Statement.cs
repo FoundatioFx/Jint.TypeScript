@@ -210,13 +210,13 @@ internal partial class Parser
     // does not help.
     private Statement ParseStatement(StatementContext context, bool topLevel = false)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseStatement = function`
+        // https://github.com/acornjs/acorn/blob/ffadf59c5716832a93cf2ecfb868c0a523bc5623/acorn/src/statement.js > `pp.parseStatement = function`
 
         EnterRecursion();
 
         var startMarker = StartNode();
+        _statementStart = startMarker.Index;
 
-        bool hasContext;
         TokenType startType;
         VariableDeclarationKind kind;
 
@@ -252,27 +252,7 @@ internal partial class Parser
                     return ExitRecursion(ParseForStatement(startMarker));
 
                 case Keyword.Function:
-                    // Function as sole body of either an if statement or a labeled statement
-                    // works, but not when it is part of a labeled statement that is the sole
-                    // body of an if statement.
-
-                    hasContext = context != StatementContext.Default;
-                    if (hasContext && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6)
-                    {
-                        if (_strict)
-                        {
-                            // Unexpected(); // original acornjs error reporting
-                            Raise(_tokenizer._start, StrictFunction);
-                        }
-                        else if (context is not (StatementContext.If or StatementContext.Label))
-                        {
-                            // Unexpected(); // original acornjs error reporting
-                            Raise(_tokenizer._start, SloppyFunction);
-
-                        }
-                    }
-
-                    return ExitRecursion(ParseFunctionStatement(startMarker, isAsync: false, declarationPosition: !hasContext));
+                    return ExitRecursion(ParseFunctionStatement(startMarker, isAsync: false, context));
 
                 case Keyword.Class:
                     if (context != StatementContext.Default)
@@ -368,15 +348,8 @@ internal partial class Parser
         }
         else if (IsAsyncFunction())
         {
-            hasContext = context != StatementContext.Default;
-            if (hasContext)
-            {
-                // Unexpected(); // original acornjs error reporting
-                Raise(_tokenizer._start, AsyncFunctionInSingleStatementContext);
-            }
-
             Next();
-            return ExitRecursion(ParseFunctionStatement(startMarker, isAsync: true, declarationPosition: !hasContext));
+            return ExitRecursion(ParseFunctionStatement(startMarker, isAsync: true, context));
         }
         else if (startType == TokenType.At)
         {
@@ -434,7 +407,7 @@ internal partial class Parser
 
     private Statement ParseBreakContinueStatement(in Marker startMarker, TokenType keyword)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseBreakContinueStatement = function`
+        // https://github.com/acornjs/acorn/blob/ffadf59c5716832a93cf2ecfb868c0a523bc5623/acorn/src/statement.js > `pp.parseBreakContinueStatement = function`
 
         Next();
 
@@ -467,7 +440,9 @@ internal partial class Parser
         }
         else if (_tokenizer._type == TokenType.Name)
         {
-            label = ParseIdentifier();
+            // We deviate a bit from the original acornjs implementation here to match the error reporting behavior of V8.
+            label = ParseIdentifier(liberal: "arguments".Equals(_tokenizer._value.Value));
+
             Semicolon();
 
             // Verify that there is an actual destination to break or
@@ -655,9 +630,9 @@ internal partial class Parser
                 }
 
                 var initPattern = ToAssignable(init, ref destructuringErrors, isBinding: false,
-                    isInPattern: destructuringErrors.IsInPattern, allowCall: !_strict, lhsKind: LeftHandSideKind.ForInOf);
+                    isInPattern: destructuringErrors.IsInPattern, lhsKind: LeftHandSideKind.ForInOf);
 
-                CheckLValPattern(initPattern, isInPattern: destructuringErrors.IsInPattern, allowCall: !_strict, lhsKind: LeftHandSideKind.ForInOf);
+                CheckLValPattern(initPattern, isInPattern: destructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.ForInOf);
 
                 return ParseForInOf(startMarker, isForIn: true, await: false, initPattern);
             }
@@ -676,9 +651,9 @@ internal partial class Parser
                 }
 
                 var initPattern = ToAssignable(init, ref destructuringErrors, isBinding: false,
-                    isInPattern: destructuringErrors.IsInPattern, allowCall: !_strict, lhsKind: LeftHandSideKind.ForInOf);
+                    isInPattern: destructuringErrors.IsInPattern, lhsKind: LeftHandSideKind.ForInOf);
 
-                CheckLValPattern(initPattern, isInPattern: destructuringErrors.IsInPattern, allowCall: !_strict, lhsKind: LeftHandSideKind.ForInOf);
+                CheckLValPattern(initPattern, isInPattern: destructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.ForInOf);
 
                 return ParseForInOf(startMarker, isForIn: false, await: awaitAt >= 0, initPattern);
             }
@@ -719,7 +694,14 @@ internal partial class Parser
             if (init.Kind is VariableDeclarationKind.Using or VariableDeclarationKind.AwaitUsing && init.Declarations[0].Init is null)
             {
                 // Raise(init.Start, "Using declaration is not allowed in for-in loops"); // original acornjs error reporting
-                Raise(init.Start, InvalidUsingInForInLoop);
+                if (awaitAt < 0)
+                {
+                    Raise(init.Start, InvalidUsingInForInLoop);
+                }
+                else
+                {
+                    Unexpected();
+                }
             }
 
             if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES9 && awaitAt >= 0)
@@ -743,14 +725,54 @@ internal partial class Parser
         return null;
     }
 
-    private FunctionDeclaration ParseFunctionStatement(in Marker startMarker, bool isAsync, bool declarationPosition)
+    private FunctionDeclaration ParseFunctionStatement(in Marker startMarker, bool isAsync, StatementContext context)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseFunctionStatement = function`
 
+        // NOTE: Statement context checks for function declarations in `parseStatement`
+        // were moved here to reduce branching on the same conditions. (Plus, behavior
+        // in ES5 strict mode was changed to match the specification.)
+
+        FunctionOrClassFlags flags;
+
+        if (context == StatementContext.Default)
+        {
+            flags = FunctionOrClassFlags.Statement;
+        }
+        else
+        {
+            if (isAsync)
+            {
+                // Unexpected(); // original acornjs error reporting
+                Raise(startMarker.Index, AsyncFunctionInSingleStatementContext);
+            }
+            else if (_strict)
+            {
+                // Unexpected(); // original acornjs error reporting
+                Raise(startMarker.Index, StrictFunction);
+            }
+            else if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES6
+                && context is not (StatementContext.If or StatementContext.Label))
+            {
+                // Function is sole body of either an if statement or a labeled statement
+                // works, but not when it is part of a labeled statement that is the sole
+                // body of an if statement.
+
+                // Unexpected(); // original acornjs error reporting
+                Raise(startMarker.Index, SloppyFunction);
+            }
+
+            // Per the ES5 specification, function declarations are not allowed as the
+            // single-statement body of another statement. In practice, however,
+            // the major engines tolerated this, so we allow it here as well.
+
+            flags = (context & StatementContext.Label) != 0
+                ? FunctionOrClassFlags.Statement | FunctionOrClassFlags.SingleStatement
+                : FunctionOrClassFlags.Statement | FunctionOrClassFlags.SingleStatement | FunctionOrClassFlags.HangingStatement;
+        }
+
         Next();
-        var flags = declarationPosition
-            ? FunctionOrClassFlags.Statement
-            : FunctionOrClassFlags.Statement | FunctionOrClassFlags.HangingStatement;
+
         return (FunctionDeclaration)ParseFunction(startMarker, flags, isAsync);
     }
 
@@ -1049,7 +1071,7 @@ internal partial class Parser
             if (label.StatementStart == startMarker.Index)
             {
                 // Update information about previous labels on this node
-                label.StatementStart = startMarker.Index;
+                label.StatementStart = _tokenizer._start;
                 label.Kind = kind;
             }
             else
@@ -1149,10 +1171,10 @@ internal partial class Parser
             && (variableDeclarator = variableDeclaration.Declarations[0]).Init is not null)
         {
             if (!isForIn
-                || _tokenizerOptions._ecmaVersion < EcmaVersion.ES8
                 || _strict
                 || variableDeclaration.Kind != VariableDeclarationKind.Var
-                || variableDeclarator.Id.Type != NodeType.Identifier)
+                || variableDeclarator.Id.Type != NodeType.Identifier
+                || _tokenizerOptions._ecmaVersion is >= EcmaVersion.ES6 and < EcmaVersion.ES8)
             {
                 // Raise(init.Start, $"{(isForIn ? "for-in" : "for-of")} loop variable declaration may not have an initializer"); // original acornjs error reporting
                 Raise(variableDeclarator.Id.Start, ForInOfLoopInitializer, new object[] { isForIn ? "for-in" : "for-of" });
@@ -1195,28 +1217,30 @@ internal partial class Parser
             }
             else
             {
-                if (kind == VariableDeclarationKind.Const && !(_tokenizer._type == TokenType.In || _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6 && IsContextual("of")))
+                if ((kind is VariableDeclarationKind.Const or VariableDeclarationKind.Using or VariableDeclarationKind.AwaitUsing || id.Type != NodeType.Identifier)
+                    && (!isFor || _tokenizer._type != TokenType.In && !(_tokenizerOptions._ecmaVersion >= EcmaVersion.ES6 && IsContextual("of"))))
                 {
-                    // Unexpected(); // original acornjs error reporting
-                    Raise(_tokenizer._lastTokenEnd, DeclarationMissingInitializer_Const);
-                }
-                else if (kind is VariableDeclarationKind.Using or VariableDeclarationKind.AwaitUsing && _tokenizerOptions.AllowExplicitResourceManagement() && _tokenizer._type != TokenType.In && !IsContextual("of"))
-                {
-                    // Raise(_tokenizer._lastTokenEnd, `Missing initializer in {kind} declaration`); // original acornjs error reporting
-                    if (kind == VariableDeclarationKind.AwaitUsing)
+                    switch (kind)
                     {
-                        Raise(_tokenizer._lastTokenEnd, DeclarationMissingInitializer_AwaitUsing);
-                    }
-                    else
-                    {
-                        Raise(_tokenizer._lastTokenEnd, DeclarationMissingInitializer_Using);
+                        case VariableDeclarationKind.Const:
+                            // Unexpected(); // original acornjs error reporting
+                            Raise(_tokenizer._lastTokenEnd, DeclarationMissingInitializer_Const);
+                            break;
+                        case VariableDeclarationKind.Using:
+                            // Raise(_tokenizer._lastTokenEnd, `Missing initializer in using declaration`); // original acornjs error reporting
+                            Raise(_tokenizer._lastTokenEnd, DeclarationMissingInitializer_Using);
+                            break;
+                        case VariableDeclarationKind.AwaitUsing:
+                            // Raise(_tokenizer._lastTokenEnd, `Missing initializer in await using declaration`); // original acornjs error reporting
+                            Raise(_tokenizer._lastTokenEnd, DeclarationMissingInitializer_AwaitUsing);
+                            break;
+                        default:
+                            // Raise(_tokenizer._lastTokenEnd, "Complex binding patterns require an initialization value"); // original acornjs error reporting
+                            Raise(_tokenizer._lastTokenEnd, DeclarationMissingInitializer_Destructuring);
+                            break;
                     }
                 }
-                else if (id.Type != NodeType.Identifier && !(isFor && (_tokenizer._type == TokenType.In || IsContextual("of"))))
-                {
-                    // Raise(_tokenizer._lastTokenEnd, "Complex binding patterns require an initialization value"); // original acornjs error reporting
-                    Raise(_tokenizer._lastTokenEnd, DeclarationMissingInitializer_Destructuring);
-                }
+
                 init = null;
             }
 
@@ -1249,7 +1273,7 @@ internal partial class Parser
         bool generator;
         if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES9 || !isAsync && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6)
         {
-            if (_tokenizer._type == TokenType.Star && (flags & FunctionOrClassFlags.HangingStatement) != 0)
+            if (_tokenizer._type == TokenType.Star && (flags & FunctionOrClassFlags.SingleStatement) != 0)
             {
                 // Unexpected(); // original acornjs error reporting
                 Raise(startMarker.Index, GeneratorInSingleStatementContext);
@@ -1698,6 +1722,11 @@ internal partial class Parser
             if ((flags & FunctionOrClassFlags.Statement) != 0)
             {
                 CheckLValSimple(id, BindingType.Lexical);
+            }
+            else
+            {
+                // RaiseRecoverable(id.Start, $"Binding ${id.Name} in strict mode"); // original acornjs error reporting
+                CheckReservedWordBind(id);
             }
         }
         else
