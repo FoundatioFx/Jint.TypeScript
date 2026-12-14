@@ -98,6 +98,15 @@ test('supports host IntelliSense and rejects runtime TypeScript transforms in th
     await page.getByRole('tab', { name: /Problems/ }).click();
     await expect(page.locator('#problems')).toContainText('erasableSyntaxOnly');
 });
+test('renders the editor context menu with theme colors', async ({ page }) => {
+    await open(page);
+    await page.locator('.monaco-editor .view-line').first().click({ button: 'right' });
+    const menu = page.locator('.monaco-menu-container .monaco-scrollable-element');
+    await expect(menu).toContainText('Go to Definition');
+    // Menus in a shadow root outside the editor lose the theme variables and render transparent.
+    expect(await menu.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    await page.keyboard.press('Escape');
+});
 test('navigates to definitions in another editor file', async ({ page }) => {
     await open(page);
     await edit(page, "import { greet } from './greet.ts';\nexport function run() { return greet('world'); }");

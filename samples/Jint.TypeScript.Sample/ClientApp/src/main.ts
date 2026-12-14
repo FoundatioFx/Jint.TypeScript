@@ -70,7 +70,7 @@ const editor = monaco.editor.create($('editor'), {
     fontFamily: "'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace", fontSize: 14,
     lineHeight: 24, padding: { top: 12 }, scrollBeyondLastLine: false,
     tabSize: 4, insertSpaces: true, renderLineHighlight: 'all', smoothScrolling: true,
-    fixedOverflowWidgets: true, ariaLabel: 'TypeScript code', bracketPairColorization: { enabled: true }
+    fixedOverflowWidgets: true, useShadowDOM: false, ariaLabel: 'TypeScript code', bracketPairColorization: { enabled: true }
 });
 editor.onDidChangeCursorPosition(({ position }) => $('cursor').textContent = `Ln ${position.lineNumber}, Col ${position.column}`);
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => void run());
