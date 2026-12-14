@@ -1,0 +1,16 @@
+/* The playground page fills the viewport below the navigation bar. */
+.playground-page .VPFooter {
+  display: none;
+}
+
+.playground-frame {
+  height: calc(100dvh - var(--vp-nav-height));
+}
+
+.playground-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #17191e;
+}

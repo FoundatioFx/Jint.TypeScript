@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!-- Jint.TypeScript compiled to WebAssembly for the documentation site's playground (docs/playground.md). It has no
+       page of its own: wwwroot/worker.js boots it inside a Web Worker, and the sample's Monaco frontend
+       (../Jint.TypeScript.Sample/ClientApp, built with `npm run build:site`) talks to that worker instead of the
+       ASP.NET host. `npm run playground:build` in docs/ builds both. No workload is needed: the publish is trimmed and
+       interpreted. It is deliberately not in Jint.TypeScript.slnx, so ordinary builds do not restore the WebAssembly SDK. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Jint.TypeScript.Playground</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- [JSExport] and [JSImport] are source generated into unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishTrimmed>true</PublishTrimmed>
+    <!-- The worker imports _framework/dotnet.js by that name: there is no index.html for the SDK to rewrite. -->
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <!-- GitHub Pages compresses on its own and never serves the .br and .gz copies. -->
+    <CompressionEnabled>false</CompressionEnabled>
+    <!-- Readable messages for the BCL exceptions the runner reports, instead of resource keys. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <!-- The Jint package reports trim warnings for its reflection-based interop, which the runner never reaches
+         (host functions are ClrFunction values). Keep them visible, but do not fail the publish on a dependency. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104</WarningsNotAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Jint.TypeScript/Jint.TypeScript.csproj" />
+    <!-- The same runner and examples as the ASP.NET sample, so both playgrounds execute identically. -->
+    <Compile Include="../Jint.TypeScript.Sample/PlaygroundRunner.cs" Link="Shared/PlaygroundRunner.cs" />
+    <Compile Include="../Jint.TypeScript.Sample/ExampleCatalog.cs" Link="Shared/ExampleCatalog.cs" />
+    <EmbeddedResource Include="../Jint.TypeScript.Sample/Scripts/**/*.ts;../Jint.TypeScript.Sample/Scripts/**/*.js" LogicalName="Scripts/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Jint.TypeScript.Sample/Inputs/*.json" LogicalName="Inputs/%(Filename)%(Extension)" />
+    <!-- The runner exposes host functions as ClrFunction values, so the reflection-based interop can be trimmed away. -->
+    <RuntimeHostConfigurationOption Include="Jint.Runtime.Interop.ReflectionEnabled" Value="false" Trim="true" />
+  </ItemGroup>
+</Project>

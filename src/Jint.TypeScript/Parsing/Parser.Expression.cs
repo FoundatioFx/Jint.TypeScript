@@ -161,7 +161,7 @@ internal partial class Parser
     [MethodImpl((MethodImplOptions)512  /* AggressiveOptimization */)]
     internal Expression ParseMaybeAssign(ref DestructuringErrors destructuringErrors, ExpressionContext context = ExpressionContext.Default)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseMaybeAssign = function`
+        // https://github.com/acornjs/acorn/blob/a4770ae863b1abf56e6aca75bf37f0578078a3ff/acorn/src/expression.js > `pp.parseMaybeAssign = function`
 
         EnterRecursion();
 
@@ -227,7 +227,7 @@ internal partial class Parser
                 if (_tokenizer._type == TokenType.Eq)
                 {
                     leftNode = ToAssignable(leftNode, ref destructuringErrors, isBinding: false,
-                        isInPattern: destructuringErrors.IsInPattern, allowCall: !_strict, lhsKind: LeftHandSideKind.Assignment);
+                        isInPattern: destructuringErrors.IsInPattern, lhsKind: LeftHandSideKind.Assignment);
                 }
 
                 if (!ownsDestructuringErrors)
@@ -243,11 +243,21 @@ internal partial class Parser
                     {
                         destructuringErrors.DoubleProto = -1;
                     }
+
+                    if (oldParenAssign >= 0)
+                    {
+                        destructuringErrors.ParenthesizedAssign = oldParenAssign;
+                    }
+
+                    if (oldTrailingComma != -1)
+                    {
+                        destructuringErrors.TrailingComma = oldTrailingComma;
+                    }
                 }
 
                 if (_tokenizer._type == TokenType.Eq)
                 {
-                    CheckLValPattern(leftNode, isInPattern: destructuringErrors.IsInPattern, allowCall: !_strict, lhsKind: LeftHandSideKind.Assignment);
+                    CheckLValPattern(leftNode, isInPattern: destructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.Assignment);
                 }
                 else
                 {
@@ -255,7 +265,7 @@ internal partial class Parser
                     // not 'web-compat' (Annex B.3.9 does not apply to logical assignments).
                     CheckLValSimple(leftNode,
                         isInPattern: destructuringErrors.IsInPattern,
-                        allowCall: !_strict && op is not (Operator.LogicalAndAssignment or Operator.LogicalOrAssignment or Operator.NullishCoalescingAssignment),
+                        allowCall: op is not (Operator.LogicalAndAssignment or Operator.LogicalOrAssignment or Operator.NullishCoalescingAssignment),
                         lhsKind: LeftHandSideKind.Assignment);
                 }
 
@@ -360,7 +370,8 @@ internal partial class Parser
                 left = ParseAssertionWithExponentiation(leftStartMarker, left, context);
                 continue;
             }
-            if ((prec = _tokenizer._type.Precedence) <= minPrec || ((context & ExpressionContext.ForInit) != 0 && _tokenizer._type == TokenType.In)) break;
+            if ((prec = _tokenizer._type.Precedence) <= minPrec || ((context & ExpressionContext.ForInit) != 0 && _tokenizer._type == TokenType.In)
+                || (_tokenizer._type.Keyword is not null && _tokenizer._containsEscape && _tokenizer._lastTokenEndLocation.Line != _tokenizer._startLocation.Line)) break;
             Operator op;
             bool coalesce;
             var logical = _tokenizer._type == TokenType.LogicalOr || _tokenizer._type == TokenType.LogicalAnd;
@@ -463,7 +474,7 @@ internal partial class Parser
             {
                 CheckLValSimple(argument,
                     isInPattern: !IsNullRef(ref destructuringErrors) && destructuringErrors.IsInPattern,
-                    allowCall: !_strict,
+                    allowCall: true,
                     lhsKind: LeftHandSideKind.PrefixUpdate);
             }
             else
@@ -507,7 +518,7 @@ internal partial class Parser
             expr = ParsePrivateIdentifier();
 
             // only could be private fields in 'in', such as #x in obj
-            if (_tokenizer._type != TokenType.In)
+            if (_tokenizer._type != TokenType.In || _tokenizer._containsEscape)
             {
                 // Unexpected(); // original acornjs error reporting
                 Unexpected(expr.Start, TokenType.PrivateId, expr.As<PrivateIdentifier>().Name);
@@ -526,7 +537,7 @@ internal partial class Parser
                 op = UpdateExpression.OperatorFromString((string)_tokenizer._value.Value!);
                 CheckLValSimple(expr,
                     isInPattern: !IsNullRef(ref destructuringErrors) && destructuringErrors.IsInPattern,
-                    allowCall: !_strict,
+                    allowCall: true,
                     lhsKind: LeftHandSideKind.PostfixUpdate);
                 Next();
                 expr = FinishNode(startMarker, new UpdateExpression(op, expr, prefix: false) { Range = NodeRange(startMarker), Location = NodeLocation(startMarker) });
@@ -728,6 +739,7 @@ internal partial class Parser
             }
 
             baseExpr = element;
+            maybeAsyncArrow = false;
         }
     }
 
@@ -872,7 +884,7 @@ internal partial class Parser
     [MethodImpl((MethodImplOptions)512  /* AggressiveOptimization */)]
     internal Expression ParseExprAtom(ref DestructuringErrors destructuringErrors, ExpressionContext context = ExpressionContext.Default)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseExprAtom = function`
+        // https://github.com/acornjs/acorn/blob/db38c47db7e6cce1a9aa1b82b25525289cf25a60/acorn/src/expression.js > `pp.parseExprAtom = function`
 
         // WARNING: ExpressionContext.ForNew should not be propagated in most cases.
 
@@ -941,9 +953,10 @@ internal partial class Parser
                 var containsEsc = _tokenizer._containsEscape;
                 var id = ParseIdentifier(liberal: false);
 
-                if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && !containsEsc && id.Name == "async" && !CanInsertSemicolon() && Eat(TokenType.Function))
+                if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && !containsEsc && id.Name == "async" && !CanInsertSemicolon() && _tokenizer._type == TokenType.Function)
                 {
                     _tokenizer.OverrideContext(TokenContext.FunctionInExpression);
+                    Next();
                     return (FunctionExpression)ParseFunction(startMarker, FunctionOrClassFlags.None, isAsync: true, context & ~ExpressionContext.ForNew)!;
                 }
 
@@ -1274,7 +1287,7 @@ internal partial class Parser
             Next();
 
             var innerStartMarker = StartNode();
-            var parameters = new ArrayList<Node>();
+            var exprList = new ArrayList<Expression>();
 
             var destructuringErrors = new DestructuringErrors();
             var oldYieldPos = _yieldPosition;
@@ -1330,16 +1343,16 @@ internal partial class Parser
                     // We deviate a bit from the original acornjs implementation here to
                     // make the parsing of non-async and async arrow functions consistent.
                     // (The comma after rest element case is checked by CheckPatternErrors below.)
-                    parameters.Add(ParseArrowParameterAnnotation(ParseSpread(ref destructuringErrors), ref typedParameters));
+                    exprList.Add(ParseArrowParameterAnnotation(ParseSpread(ref destructuringErrors), ref typedParameters));
                     if (_tokenizer._type == TokenType.Comma && destructuringErrors.GetTrailingComma() < 0)
                     {
                         // As opposed to the original acornjs implementation, we report the position of the rest element.
-                        destructuringErrors.SetTrailingComma(parameters.LastItemRef().As<SpreadElement>().Argument.Start, isParam: true);
+                        destructuringErrors.SetTrailingComma(exprList.LastItemRef().As<SpreadElement>().Argument.Start, isParam: true);
                     }
                 }
                 else
                 {
-                    parameters.Add(ParseArrowParameterAnnotation(ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default), ref typedParameters));
+                    exprList.Add(ParseArrowParameterAnnotation(ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default), ref typedParameters));
                 }
             }
 
@@ -1355,13 +1368,13 @@ internal partial class Parser
                 _yieldPosition = oldYieldPos;
                 _awaitPosition = oldAwaitPos;
 
-                return ParseArrowExpression(startMarker, ParserNodeList.From(ref parameters), isAsync: false, context);
+                return ParseArrowExpression(startMarker, ParserNodeList.From(ref exprList).AsNodes()!, isAsync: false, context);
             }
 
             if (typedParameters) TypeScriptError("ExpectedArrow", "Typed parameters require an arrow function");
 
             // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
-            if (parameters.Count == 0)
+            if (exprList.Count == 0)
             {
                 Unexpected(_tokenizer._lastTokenStart, TokenType.ParenRight, TokenType.ParenRight.Value);
             }
@@ -1386,18 +1399,13 @@ internal partial class Parser
                 _awaitPosition = oldAwaitPos;
             }
 
-            if (parameters.Count > 1)
+            if (exprList.Count > 1)
             {
-                var exprList = new ArrayList<Expression>(new Expression[parameters.Count]);
-                for (var i = 0; i < parameters.Count; i++)
-                {
-                    exprList[i] = (Expression)parameters[i];
-                }
                 val = FinishNodeAt(innerStartMarker, innerEndMarker, new SequenceExpression(ParserNodeList.From(ref exprList)) { Range = NodeRange(innerStartMarker, innerEndMarker), Location = NodeLocation(innerStartMarker, innerEndMarker) });
             }
             else
             {
-                val = (Expression)parameters[0];
+                val = exprList[0];
             }
         }
         else
@@ -2061,7 +2069,7 @@ internal partial class Parser
 
     private void CheckUnreserved(Identifier id)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.checkUnreserved = function`
+        // https://github.com/acornjs/acorn/blob/ffadf59c5716832a93cf2ecfb868c0a523bc5623/acorn/src/expression.js > `pp.checkUnreserved = function`
 
         var name = id.Name;
         var nameSpan = name.AsSpan();
@@ -2096,23 +2104,17 @@ internal partial class Parser
             }
         }
 
-        if (InClassFieldInit && name == "arguments")
+        if (InClassStaticBlockOrFieldInitOrNestedArrow
+            && name == "arguments" && (id.Start != _statementStart || _tokenizer._type != TokenType.Colon))
         {
             // RaiseRecoverable(id.Start, "Cannot use 'arguments' in class field initializer"); // original acornjs error reporting
             Raise(id.Start, ArgumentsDisallowedInInitializerAndStaticBlock);
         }
 
-        if (InClassStaticBlock && (name is "arguments" or "await"))
+        if (InClassStaticBlock && name == "await")
         {
             // Raise(id.Start, $"Cannot use {name} in class static initialization block"); // original acornjs error reporting
-            if (name == "arguments")
-            {
-                Raise(id.Start, ArgumentsDisallowedInInitializerAndStaticBlock);
-            }
-            else
-            {
-                Raise(id.Start, UnexpectedReserved);
-            }
+            Raise(id.Start, UnexpectedReserved);
         }
 
         if (IsKeyword(nameSpan, _tokenizerOptions._ecmaVersion, out var tokenType))
@@ -2145,7 +2147,7 @@ internal partial class Parser
     // identifiers.
     private Identifier ParseIdentifier(bool liberal = false)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseIdent = function`, `pp.parseIdentNode = function`
+        // https://github.com/acornjs/acorn/blob/8.19.2/acorn/src/expression.js > `pp.parseIdent = function`, `pp.parseIdentNode = function`
 
         // NOTE: `parseIdentNode` was merged into this method.
 
@@ -2170,9 +2172,10 @@ internal partial class Parser
                 // To fix https://github.com/acornjs/acorn/issues/575
                 // `class` and `function` keywords push new context into `_state.ContextStack`.
                 // But there is no chance to pop the context if the keyword is consumed as an identifier such as a property name.
-                // If the previous token is a dot, this does not apply because the context-managing code already ignored the keyword
+                // If the previous token is a dot or `?.`, this does not apply because the context-managing code already ignored
+                // the keyword.
                 if (_tokenizer._type.Keyword.Value is Keyword.Class or Keyword.Function
-                    && (_tokenizer._lastTokenEnd != _tokenizer._lastTokenStart + 1 || _tokenizer._input[_tokenizer._lastTokenStart] != '.'))
+                    && _tokenizer._input.SliceBetween(_tokenizer._lastTokenStart, _tokenizer._lastTokenEnd) is not ("." or "?."))
                 {
                     _tokenizer._contextStack.Pop();
                 }

@@ -1,0 +1,107 @@
+name: Docs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'src/**'
+      - 'samples/**'
+      - 'global.json'
+      - 'NuGet.Config'
+      - '.github/workflows/docs.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+      with:
+        fetch-depth: 0
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6.0.0
+      with:
+        global-json-file: global.json
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v7.0.0
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: |
+          docs/package-lock.json
+          samples/Jint.TypeScript.Sample/ClientApp/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+      working-directory: docs
+
+    # The sample's Monaco frontend and Jint.TypeScript compiled to WebAssembly, into docs/public/playground-app/.
+    - name: Build playground
+      run: |
+        npm run playground:build
+        echo "### Playground runtime" >> "$GITHUB_STEP_SUMMARY"
+        echo "_framework: $(du -cb public/playground-app/runtime/_framework/* | tail -1 | cut -f1) bytes (uncompressed)" >> "$GITHUB_STEP_SUMMARY"
+      working-directory: docs
+
+    - name: Build documentation
+      run: npm run build
+      working-directory: docs
+      env:
+        NODE_ENV: production
+
+    - name: Test playground
+      run: |
+        npm exec -- playwright install --with-deps chromium
+        npm run test:site
+      working-directory: samples/Jint.TypeScript.Sample/ClientApp
+      env:
+        PLAYGROUND_SITE: '1'
+
+    - name: Upload test results
+      if: failure()
+      uses: actions/upload-artifact@v7.0.1
+      with:
+        name: playground-site-test-results
+        path: samples/Jint.TypeScript.Sample/ClientApp/test-results
+        if-no-files-found: ignore
+        retention-days: 7
+
+    - name: Upload Pages artifact
+      if: github.event_name != 'pull_request'
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: docs/.vitepress/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.repository == 'FoundatioFx/Jint.TypeScript'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+    - name: Setup Pages
+      uses: actions/configure-pages@v6
+
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@v5

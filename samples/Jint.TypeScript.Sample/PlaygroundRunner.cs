@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Jint.Native;
 using Jint.Native.Json;
 using Jint.Runtime;
-using JsonSerializer = System.Text.Json.JsonSerializer;
+using Jint.Runtime.Interop;
 
 namespace Jint.TypeScript.Sample;
 
@@ -57,12 +58,14 @@ public sealed class PlaygroundRunner
             services.Set("RequestId", "playground-request");
             services.Set("ReceivedAt", DateTimeOffset.UtcNow.ToString("O"));
             engine.SetValue("host", services);
-            engine.SetValue("__playgroundLog", new Action<string>(message =>
+            // A ClrFunction rather than a delegate: it needs no reflection, so the trimmed WebAssembly build runs it too.
+            services.Set("Log", new ClrFunction(engine, "Log", (_, arguments) =>
             {
                 if (logs.Count >= 64) throw new InvalidOperationException("Log limit exceeded (64 messages).");
+                var message = TypeConverter.ToString(arguments.At(0));
                 logs.Add(message.Length > 1000 ? message[..1000] + "…" : message);
+                return JsValue.Undefined;
             }));
-            engine.Execute("host.Log = __playgroundLog; delete globalThis.__playgroundLog;");
             var entry = "./" + string.Join('/', request.EntryFile!.Split('/').Select(Uri.EscapeDataString));
             var exports = await engine.Modules.ImportAsync(entry, cancellationToken);
             if (!exports.Get("run").IsCallable())
@@ -75,7 +78,8 @@ public sealed class PlaygroundRunner
                 cancellationToken: cancellationToken);
             var json = output.IsUndefined() ? "null" : output.AsString();
             if (json.Length > 32_000) throw new InvalidOperationException("Result exceeds the 32,000-character display limit.");
-            return new(true, JsonSerializer.Deserialize<JsonElement>(json), logs, null, Elapsed());
+            using var document = JsonDocument.Parse(json);
+            return new(true, document.RootElement.Clone(), logs, null, Elapsed());
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

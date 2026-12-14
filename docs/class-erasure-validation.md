@@ -1,6 +1,6 @@
 # Abstract classes and declaration-only fields
 
-Validated September 9, 2026. This batch adds abstract class declarations, abstract fields/methods/getters/setters, `declare` fields and abstract constructor types. Classes remain executable JavaScript classes; erased members create no properties, bindings or computed-key effects. Ordinary fields retain their JavaScript define semantics. Named/default exports and original source locations are preserved. The [syntax reference](usage.md) describes supported forms and restrictions.
+Validated September 9, 2026. This batch adds abstract class declarations, abstract fields/methods/getters/setters, `declare` fields and abstract constructor types. Classes remain executable JavaScript classes; erased members create no properties, bindings or computed-key effects. Ordinary fields retain their JavaScript define semantics. Named/default exports and original source locations are preserved. The [syntax reference](guide/supported-syntax.md#abstract-classes-and-declare-fields) describes supported forms and restrictions.
 
 ## Dependencies and upstream integration
 

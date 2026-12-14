@@ -1,0 +1,18 @@
+{
+  "name": "jint-typescript-docs",
+  "version": "1.0.0",
+  "description": "Documentation for Jint.TypeScript",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "playground:build": "node scripts/build-playground.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "vitepress": "^2.0.0-alpha.21",
+    "vitepress-plugin-llms": "^1.15.0"
+  }
+}

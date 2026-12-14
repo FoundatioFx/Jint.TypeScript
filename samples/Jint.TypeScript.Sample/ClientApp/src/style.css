@@ -84,3 +84,10 @@ dialog input { width: 100%; }
 #toast { position: fixed; bottom: 42px; left: 24px; max-width: min(500px, 90vw); padding: 12px 18px; background: #393039; border: 1px solid #77545b; border-radius: 6px; color: #efd4d4; box-shadow: 0 8px 25px #0005; z-index: 100; }
 @media (max-width: 1000px) { #description { display: none; } .toolbar #run { margin-left: auto; } .workspace { grid-template-columns: minmax(0, 1fr) 310px; } .badge { display: none; } }
 @media (max-width: 720px) { .header { padding: 0 15px; height: 58px; } .toolbar { padding: 10px 12px; gap: 8px; } .select-label { font-size: 0; gap: 0; } .select-label select { min-width: 135px; max-width: 160px; } #run { min-width: 78px; } kbd { display: none; } .workspace { display: flex; flex-direction: column; height: auto; } .code-pane { height: 65dvh; min-height: 420px; } .output-pane { min-height: 460px; border-left: 0; border-top: 1px solid #3a3e48; } #editor { min-height: 250px; } .panel { min-height: 250px; } #save-state { display: none; } }
+#runtime-status { display: block; margin-bottom: 6px; color: #9aa3b3; }
+#runtime-status:empty { display: none; }
+#runtime-status.loading { color: #e2c46d; }
+#runtime-status.failed { color: #ef8f8f; }
+/* Inside the documentation site, the site's navigation replaces the playground's header. */
+[data-embedded] .header { display: none; }
+[data-embedded] .workspace { height: calc(100dvh - 69px); }

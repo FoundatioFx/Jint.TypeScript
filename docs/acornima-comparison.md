@@ -9,7 +9,7 @@
 | Output | Acornima JavaScript AST | The same official AST types with TypeScript syntax erased, or Jint's prepared scripts/modules |
 | Locations | Original JavaScript source locations | Original TypeScript source locations, including after type erasure |
 
-This project does not type-check, downlevel JavaScript, or implement all TypeScript syntax. See the [supported forms and limitations](usage.md). Ordinary Jint source APIs, `eval`, and `Function` still accept JavaScript.
+This project does not type-check, downlevel JavaScript, or implement all TypeScript syntax. See the [supported forms and limitations](guide/supported-syntax.md). Ordinary Jint source APIs, `eval`, and `Function` still accept JavaScript.
 
 ## Why maintain parser source instead of using Acornima directly?
 

@@ -1,6 +1,6 @@
 # Unsupported-syntax diagnostics
 
-Validated September 9, 2026, against the playground/module-loader baseline `6f4fd969e431040bef2ed76cb9e64036ca404ccb`. Dependencies are unchanged. This batch improves errors without adding syntax support or runtime transforms; the [usage reference](usage.md#unsupported-syntax-and-enum-alternatives) documents diagnostic codes and a working enum alternative.
+Validated September 9, 2026, against the playground/module-loader baseline `6f4fd969e431040bef2ed76cb9e64036ca404ccb`. Dependencies are unchanged. This batch improves errors without adding syntax support or runtime transforms; the [unsupported syntax guide](guide/unsupported-syntax.md) documents diagnostic codes and a working enum alternative.
 
 ## Behavior and maintenance
 

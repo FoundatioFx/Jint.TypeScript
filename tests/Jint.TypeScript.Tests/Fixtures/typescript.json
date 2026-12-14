@@ -1,5 +1,5 @@
 {
-  "babel": "8.0.4",
+  "babel": "8.1.7",
   "typescript": "7.0.2",
   "cases": [
     {

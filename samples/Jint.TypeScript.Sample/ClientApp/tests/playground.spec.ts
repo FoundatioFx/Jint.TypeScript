@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+
+// PLAYGROUND_SITE=1 runs this suite against the documentation site's build, where scripts run in WebAssembly.
+const site = !!process.env.PLAYGROUND_SITE;
 
 test('initializes embedded editors without browser errors', async ({ page }) => {
     const errors: string[] = [];
@@ -23,7 +27,7 @@ test('initializes embedded editors without browser errors', async ({ page }) => 
 });
 
 async function open(page: Page, example = 'imports') {
-    await page.goto('/');
+    await page.goto('./');
     await expect(page.locator('#language-status')).toHaveText(/^TypeScript \d+\./);
     await page.getByLabel('Example', { exact: true }).selectOption(example);
     await expect(page.locator('#language-status')).toHaveText(/^TypeScript \d+\./);
@@ -41,7 +45,7 @@ async function edit(page: Page, text: string) {
 test('executes every real example and displays host logs', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto('/');
+    await page.goto('./');
     await expect(page.locator('#language-status')).toHaveText(/^TypeScript \d+\./);
     for (const [id, output] of [['pricing', '10625'], ['validation', 'customer.email'], ['webhook', 'evt-2048'], ['migration', '5850'], ['imports', 'Hello, world!']]) {
         await page.getByLabel('Example', { exact: true }).selectOption(id);
@@ -53,7 +57,7 @@ test('executes every real example and displays host logs', async ({ page }) => {
         await expect(page.locator('#logs')).not.toBeEmpty();
     }
     expect(errors).toEqual([]);
-    await page.screenshot({ path: '../../../artifacts/dx-review/playground.png', fullPage: true });
+    await page.screenshot({ path: `../../../artifacts/dx-review/playground${site ? '-site' : ''}.png`, fullPage: true });
 });
 test('adds an imported file, executes it, and restores edits after reload', async ({ page }) => {
     await open(page);
@@ -163,11 +167,22 @@ test('validates input JSON and stops a pending execution', async ({ page }) => {
     await expect(page.getByRole('button', { name: /Run/ })).toBeEnabled();
 });
 
+test('stops a runaway loop with the execution limits and runs again', async ({ page }) => {
+    await open(page);
+    await edit(page, 'export function run() { let count = 0; while (true) count++; }');
+    await page.getByRole('button', { name: /Run/ }).click();
+    await expect(page.locator('#run-status')).toHaveText('Execution failed', { timeout: 15_000 });
+    await expect(page.locator('#runtime-error')).toContainText(/statement|time|limit/i);
+    await edit(page, 'export function run() { return { ok: true }; }');
+    await page.getByRole('button', { name: /Run/ }).click();
+    await expect(page.locator('#run-status')).toContainText('Completed');
+    await expect(page.locator('#result')).toContainText('"ok": true');
+});
+
 test('uses real JSDoc IntelliSense and preserves execution through conversion, Undo and reload', async ({ page }) => {
     await open(page, 'migration');
     await expect(page.locator('#file-language')).toHaveText('JavaScript · JSDoc');
-    const examples = await (await page.request.get('/api/examples')).json();
-    const original = examples.find((example: { id: string }) => example.id === 'migration').files as Record<string,string>;
+    const original = { 'migration/main.js': readFileSync(new URL('../../Scripts/migration/main.js', import.meta.url), 'utf8') };
     const completionSource = "/** @param {import('./quote.js').QuoteInput} input */\nexport function run(input) { return input";
     await edit(page, completionSource);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jint-typescript-playground-v1')!).files['migration/main.js'])).toBe(completionSource);

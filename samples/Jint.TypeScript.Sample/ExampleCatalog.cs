@@ -7,17 +7,19 @@ public sealed record PlaygroundExample(string Id, string Name, string Descriptio
 
 public static class ExampleCatalog
 {
-    public static IReadOnlyList<PlaygroundExample> Load(string scripts, string inputs)
+    public static IReadOnlyList<PlaygroundExample> Load(string scripts, string inputs) =>
+        Load(path => File.ReadAllText(Path.Combine(scripts, path)), name => File.ReadAllText(Path.Combine(inputs, name)));
+
+    /// <summary>Loads the examples through readers, so the WebAssembly playground can supply embedded copies.</summary>
+    public static IReadOnlyList<PlaygroundExample> Load(Func<string, string> readScript, Func<string, string> readInput)
     {
-        var globals = File.ReadAllText(Path.Combine(scripts, "host.d.ts"));
-        Dictionary<string, string> Files(params string[] paths) => paths.ToDictionary(path => path,
-            path => File.ReadAllText(Path.Combine(scripts, path)), StringComparer.Ordinal);
+        var globals = readScript("host.d.ts");
+        Dictionary<string, string> Files(params string[] paths) => paths.ToDictionary(path => path, readScript, StringComparer.Ordinal);
         PlaygroundExample Example(string id, string name, string description, string entry,
             Dictionary<string, string> files, string input)
         {
             files["host.d.ts"] = globals;
-            return new(id, name, description, entry, files,
-                JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Path.Combine(inputs, input))));
+            return new(id, name, description, entry, files, Json(readInput(input)));
         }
         return
         [
@@ -34,7 +36,13 @@ public static class ExampleCatalog
                 ["main.ts"] = "import { greet } from './greet.ts';\n\ninterface Input { name: string; }\n\nexport function run(input: Input) {\n    host.Log(`Greeting ${input.name}`);\n    return { message: greet(input.name) };\n}\n",
                 ["greet.ts"] = "export function greet(name: string): string {\n    return `Hello, ${name}!`;\n}\n",
                 ["host.d.ts"] = globals
-            }, JsonSerializer.Deserialize<JsonElement>("{\"name\":\"world\"}"))
+            }, Json("{\"name\":\"world\"}"))
         ];
+    }
+
+    private static JsonElement Json(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
     }
 }

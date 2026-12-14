@@ -1,6 +1,6 @@
 # Developer experience review
 
-The follow-up now implements XML API documentation, the module loader and the replacement [web playground](../samples/Jint.TypeScript.Sample/README.md). The findings below describe the console-sample revision reviewed at the time; current integration instructions are in [usage](usage.md).
+The follow-up now implements XML API documentation, the module loader and the replacement [web playground](../samples/Jint.TypeScript.Sample/README.md). The findings below describe the console-sample revision reviewed at the time; current integration instructions are in the [guide](guide/getting-started.md).
 
 Reviewed September 9, 2026 at `5d98934c02c8654e78b9bd405bf6b055dbbc4908`, with Jint `5.0.0-preview-2069`, Acornima `1.8.0`, and the repository's pinned TypeScript checker. This historical review describes the APIs and gaps before the follow-up implementation.
 

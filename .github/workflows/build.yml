@@ -43,7 +43,7 @@ jobs:
       run: node eng/build-version.mjs reason
     - name: Build Version
       run: |
-        dotnet tool install --global minver-cli --version 7.0.0
+        dotnet tool install --global minver-cli --version 8.0.0
         node eng/build-version.mjs version
     - name: Restore
       run: dotnet restore Jint.TypeScript.slnx --locked-mode

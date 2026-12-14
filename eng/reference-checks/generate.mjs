@@ -13,6 +13,10 @@ import { typeSyntaxCases } from './type-syntax-cases.mjs';
 import { classErasureCases } from './class-erasure-cases.mjs';
 import { typeMemberCases } from './type-member-cases.mjs';
 
+const packageVersion = name => JSON.parse(readFileSync(fileURLToPath(new URL(`./node_modules/${name}/package.json`, import.meta.url)), 'utf8')).version;
+const babelVersion = packageVersion('@babel/parser');
+const typescriptVersion = packageVersion('typescript');
+
 // Development only. Babel checks the selected syntax; current tsc supplies an
 // independent JS emission oracle. Committed fixtures run without Node/npm/tsc.
 const types = ['any', 'unknown', 'number', 'string', 'boolean', 'object', 'bigint', 'symbol',
@@ -92,9 +96,9 @@ try {
   execFileSync(process.execPath, [tsc, '--project', join(temporary, 'tsconfig.json')], { stdio: 'inherit' });
   for (const test of cases) test.javascript = readFileSync(join(temporary, 'output', `${test.name}.js`), 'utf8');
   const output = fileURLToPath(new URL('../../tests/Jint.TypeScript.Tests/Fixtures/typescript.json', import.meta.url));
-  writeFileSync(output, JSON.stringify({ babel: '8.0.4', typescript: '7.0.2', cases }, null, 2));
+  writeFileSync(output, JSON.stringify({ babel: babelVersion, typescript: typescriptVersion, cases }, null, 2));
   writeFileSync(fileURLToPath(new URL('../../tests/Jint.TypeScript.Tests/Fixtures/invalid-typescript.json', import.meta.url)),
-    JSON.stringify({ babel: '8.0.4', cases: hardening.invalid }, null, 2));
+    JSON.stringify({ babel: babelVersion, cases: hardening.invalid }, null, 2));
   console.log(`Generated ${cases.length} tsc-emitted reference cases (${cases.filter(c=>!c.babelUnsupported).length} Babel-accepted) at ${resolve(output)}`);
   console.log(`Generated ${hardening.invalid.length} Babel-rejected syntax mutations`);
 } finally { rmSync(temporary, { recursive: true, force: true }); }

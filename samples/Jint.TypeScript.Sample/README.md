@@ -2,6 +2,8 @@
 
 A local web app with Monaco file tabs, TypeScript IntelliSense, editable JSON input, and execution through Jint's native C# TypeScript parser. View returned JSON, host logs and diagnostics alongside your code.
 
+The [documentation site's playground](https://typescript.foundatio.dev/playground) is the same frontend, runner and examples, running in your browser: [Jint.TypeScript.Playground.Wasm](../Jint.TypeScript.Playground.Wasm/Jint.TypeScript.Playground.Wasm.csproj) compiles them to WebAssembly and executes scripts in a Web Worker instead of on this host. See [the docs README](../../docs/README.md) to build it.
+
 Install the .NET 10 SDK and Node 22.12+ (or a compatible newer Node release), then run from the repository root:
 
 ```powershell
@@ -23,7 +25,7 @@ The examples retain real business rules: pricing uses integer cents and chooses 
 
 **Webhook normalization** also demonstrates the enum alternative: a `Severity` object declared with `as const`, a derived union type for annotations, and `Severity.High` / `Severity.Normal` used in the returned ticket.
 
-Monaco's bundled TypeScript service performs editor checks, including `erasableSyntaxOnly` and `verbatimModuleSyntax`. That JavaScript worker is for editing only. The server parses user TypeScript in C# and never runs Monaco's emitted JavaScript. Editor checks do not guarantee every construct is supported by the bounded native parser; see [supported syntax](../../docs/usage.md).
+Monaco's bundled TypeScript service performs editor checks, including `erasableSyntaxOnly` and `verbatimModuleSyntax`. That JavaScript worker is for editing only. The server parses user TypeScript in C# and never runs Monaco's emitted JavaScript. Editor checks do not guarantee every construct is supported by the bounded native parser; see [supported syntax](../../docs/guide/supported-syntax.md).
 
 ## Convert existing JSDoc scripts
 
@@ -52,6 +54,8 @@ dotnet artifacts/playground/Jint.TypeScript.Sample.dll --urls http://localhost:5
 
 ## Frontend development and checks
 
+`npm run build` builds this host's frontend into `wwwroot`. `npm run build:site` builds the documentation site's static copy, which selects the WebAssembly runtime in [src/runtime.ts](ClientApp/src/runtime.ts); `npm run playground:build` in `docs/` runs it together with the WebAssembly publish. Keep the [runner](PlaygroundRunner.cs) trim-safe for that build: host functions are `ClrFunction` values and JSON uses `JsonDocument`.
+
 Run the .NET host above, then use Vite's development server in a second terminal:
 
 ```powershell
@@ -68,4 +72,4 @@ npm exec --prefix samples/Jint.TypeScript.Sample/ClientApp -- playwright install
 npm test --prefix samples/Jint.TypeScript.Sample/ClientApp
 ```
 
-The browser suite starts an already-built Release .NET 10 host when necessary. CI runs it against the built web app. C# tests cover actual business rules, virtual/directory imports, source snapshots, isolation, cancellation, limits and original error locations. `SkipPlaygroundBuild=true` skips the frontend build when CI or a developer has already built it explicitly.
+The browser suite starts an already-built Release .NET 10 host when necessary. With `PLAYGROUND_SITE=1` it runs against the built documentation site instead (`npm run playground:build` and `npm run build` in `docs/` first), where the same tests exercise the WebAssembly runtime. CI runs it against the built web app. C# tests cover actual business rules, virtual/directory imports, source snapshots, isolation, cancellation, limits and original error locations. `SkipPlaygroundBuild=true` skips the frontend build when CI or a developer has already built it explicitly.
