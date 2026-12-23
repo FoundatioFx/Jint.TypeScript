@@ -50,17 +50,18 @@ internal sealed partial class Parser
             while (probe._tokenizer._type != TokenType.EOF)
             {
                 var type = probe._tokenizer._type;
-                if (probe.IsNeverInType(afterOperand, inBraces: delimiters.Count > 0 && delimiters[^1] == TokenType.BraceLeft)) break;
+                // After a dot, any word is an ordinary name, as in `z.infer<T>` or `z.default<T>`.
+                var isMember = previous == TokenType.Dot && (type == TokenType.Name || type.Keyword is not null);
+                if (!isMember && probe.IsNeverInType(afterOperand, inBraces: delimiters.Count > 0 && delimiters[^1] == TokenType.BraceLeft)) break;
                 // The same scan finds the type parameters of an async generic arrow,
                 // whose names, constraints and defaults follow different rules.
-                if (depth == 0 && !maybeTypeParameters
-                    && probe.EndsTypeArgumentScan(previous, afterOperand, angles.Count, ref pendingConditionals)) break;
+                if (depth == 0 && !maybeTypeParameters && !isMember
+                    && probe.EndsTypeArgumentScan(afterOperand, angles.Count, ref pendingConditionals)) break;
                 // '<' without a type name before it opens a function type's parameters.
                 // Anything else after it, as in `a << 24 >> (b)`, belongs to a shift.
                 if (opensTypeParameters && type != TokenType.Name && type != TokenType.Const) break;
                 opensTypeParameters = !afterOperand && probe.IsTypeOperator("<");
-                // After a dot, words such as `infer` in `z.infer<T>` are ordinary names.
-                afterOperand = probe.IsTypeOperand(afterOperand) || (previous == TokenType.Dot && type == TokenType.Name);
+                afterOperand = isMember || probe.IsTypeOperand(afterOperand);
                 previous = type;
                 if (probe.IsTypeOperator("<"))
                     angles.Add((depth, probe._tokenizer._start));
@@ -134,13 +135,13 @@ internal sealed partial class Parser
         return type == TokenType.Slash || type == TokenType.Star || type == TokenType.StarStar || type == TokenType.Modulo
             || type == TokenType.LogicalOr || type == TokenType.LogicalAnd || type == TokenType.Coalesce || type == TokenType.BitwiseXor
             || type == TokenType.Equality || type == TokenType.IncDec || type == TokenType.PrefixOp || type == TokenType.Assign
-            || type == TokenType.QuestionDot || type == TokenType.InstanceOf
+            || type == TokenType.QuestionDot || (type == TokenType.InstanceOf && !inBraces)
             || (type == TokenType.PlusMinus && !inBraces && (afterOperand || !Equals(_tokenizer._value.Value, "-")));
     }
 
     // Outside nested brackets, tokens that belong to a statement, conditional or
     // assignment show that '<' and a later '>' are two ordinary comparisons.
-    private bool EndsTypeArgumentScan(TokenType? previous, bool afterOperand, int openAngles, ref int pendingConditionals)
+    private bool EndsTypeArgumentScan(bool afterOperand, int openAngles, ref int pendingConditionals)
     {
         var type = _tokenizer._type;
         if (type == TokenType.Extends) { pendingConditionals++; return false; }
@@ -148,7 +149,7 @@ internal sealed partial class Parser
         if (type == TokenType.Colon) return pendingConditionals-- <= 0;
         // Only the type parameters of a nested function type have defaults or modifiers.
         if (type == TokenType.Eq || type == TokenType.Const) return openAngles < 2;
-        if (previous != TokenType.Dot && type.Keyword is not null && type != TokenType.TypeOf && type != TokenType.This
+        if (type.Keyword is not null && type != TokenType.TypeOf && type != TokenType.This
             && type != TokenType.Void && type != TokenType.Null && type != TokenType.True && type != TokenType.False
             && type != TokenType.New && type != TokenType.Import) return true;
         // Two operands in a row, usually across a line break, start a new statement.
@@ -530,6 +531,7 @@ internal sealed partial class Parser
         var sawArrow = false;
         var found = false;
         var afterOperand = false;
+        var afterDot = false;
         probe._tokenizer.InType = true;
         try
         {
@@ -537,7 +539,8 @@ internal sealed partial class Parser
             for (probe.Next(); probe._tokenizer._type != TokenType.EOF; probe.Next())
             {
                 var type = probe._tokenizer._type;
-                if (probe.IsNeverInType(afterOperand, inBraces: delimiters.Count > 0 && delimiters[^1] == TokenType.BraceLeft)) break;
+                var isMember = afterDot && (type == TokenType.Name || type.Keyword is not null);
+                if (!isMember && probe.IsNeverInType(afterOperand, inBraces: delimiters.Count > 0 && delimiters[^1] == TokenType.BraceLeft)) break;
                 if (type == TokenType.Arrow)
                 {
                     sawArrow = true;
@@ -584,7 +587,8 @@ internal sealed partial class Parser
                     else if (type == TokenType.Colon) alternatives.Add(probe._tokenizer._start);
                     else if (type == TokenType.Semicolon || (type == TokenType.Comma && openAngles <= 0)) break;
                 }
-                afterOperand = probe.IsTypeOperand(afterOperand);
+                afterDot = type == TokenType.Dot;
+                afterOperand = isMember || probe.IsTypeOperand(afterOperand);
             }
         }
         catch (ParseErrorException) { /* Let the expression parser report lexical errors in context. */ }
