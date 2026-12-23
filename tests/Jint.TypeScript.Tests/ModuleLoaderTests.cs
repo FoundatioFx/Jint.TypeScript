@@ -48,6 +48,40 @@ public class ModuleLoaderTests
     }
 
     [Theory]
+    [InlineData("user@2.ts")]
+    [InlineData("a+b.ts")]
+    [InlineData("utils(1).ts")]
+    [InlineData("[id].ts")]
+    [InlineData("$id.ts")]
+    [InlineData("it's.ts")]
+    [InlineData("a&b=c,d;e!.ts")]
+    [InlineData("@lib/x.ts")]
+    [InlineData("my file.ts")]
+    [InlineData("ü.ts")]
+    public void Imports_virtual_files_by_their_plain_or_encoded_name(string file)
+    {
+        var encoded = string.Join('/', file.Split('/').Select(Uri.EscapeDataString));
+        var loader = new TypeScriptModuleLoader(new Dictionary<string, string>
+        {
+            [file] = "globalThis.loads = (globalThis.loads ?? 0) + 1; export const n = 42;",
+            ["main.ts"] = $"import {{ n }} from \"./{file}\"; import {{ n as same }} from \"./{encoded}\"; export const answer = n === same ? n / globalThis.loads : 0;"
+        });
+        Assert.Equal(42d, Import(loader));
+    }
+
+    [Theory]
+    [InlineData("./greet")]
+    [InlineData("../lib/greet")]
+    [InlineData("./greet.")]
+    [InlineData("./lib/")]
+    public void Explains_the_missing_extension_of_a_file_import(string specifier)
+    {
+        var loader = new TypeScriptModuleLoader(new Dictionary<string, string> { ["greet.ts"] = "" });
+        var error = Assert.Throws<NotSupportedException>(() => loader.Resolve(null, new(specifier, [])));
+        Assert.Contains($"'{specifier}'. Use .ts, .mts, .js or .mjs.", error.Message);
+    }
+
+    [Theory]
     [InlineData("../outside.ts")]
     [InlineData("/absolute.ts")]
     [InlineData("a//b.ts")]
@@ -97,7 +131,7 @@ public class ModuleLoaderTests
         Assert.Throws<NotSupportedException>(() => loader.Resolve(null, new("./main.ts", [new("type", "json")])));
         var resolved = loader.Resolve(null, new("./missing.ts", []));
         var error = Assert.Throws<FileNotFoundException>(() => loader.LoadModule(new Engine(), resolved));
-        Assert.Contains("missing.ts", error.Message);
+        Assert.Equal("Module 'missing.ts' was not found in the supplied files.", error.Message);
     }
 
     [Fact]
@@ -153,6 +187,40 @@ public class ModuleLoaderTests
             File.Delete(Path.Combine(directory, "main.ts"));
             File.Delete(Path.Combine(directory, "helper.ts"));
             Assert.Equal(42d, Import(loader));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Theory]
+    [InlineData("./main.ts?1")]
+    [InlineData("./main.ts?")]
+    [InlineData("./main.ts#1")]
+    [InlineData("./main?.ts")]
+    public void Rejects_query_and_fragment_suffixes(string specifier)
+    {
+        var files = new Dictionary<string, string> { ["main.ts"] = "export const answer = 42;" };
+        foreach (var loader in new[] { new TypeScriptModuleLoader(files), new TypeScriptModuleLoader(Path.GetTempPath()) })
+        {
+            var error = Assert.Throws<NotSupportedException>(() => loader.Resolve(null, new(specifier, [])));
+            Assert.Contains("cannot contain '?' or '#'", error.Message);
+        }
+    }
+
+    [Theory]
+    [InlineData(".//a@b.ts")]
+    [InlineData("././/./a@b.ts")]
+    [InlineData("./a%40b.ts")]
+    [InlineData("./%61@b.ts")]
+    public void Directory_loader_gives_every_spelling_of_a_file_one_identity(string specifier)
+    {
+        var directory = Directory.CreateTempSubdirectory("loader # % café ").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "a@b.ts"), "export const answer = 42;");
+            var loader = new TypeScriptModuleLoader(directory, options: new() { MaxModuleCount = 1 });
+            Assert.Equal(loader.Resolve(null, new("./a@b.ts", [])).Key, loader.Resolve(null, new(specifier, [])).Key);
+            Assert.Equal(42d, Import(loader, "./a@b.ts"));
+            Assert.Equal(42d, Import(loader, specifier));
         }
         finally { Directory.Delete(directory, true); }
     }
