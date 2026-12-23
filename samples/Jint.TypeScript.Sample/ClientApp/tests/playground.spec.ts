@@ -41,6 +41,9 @@ async function edit(page: Page, text: string) {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.evaluate(value => navigator.clipboard.writeText(value), text);
     await page.keyboard.press('ControlOrMeta+V');
+    // The paste is asynchronous, and a key pressed before it lands would apply to the previous text.
+    const lines = text.split('\n');
+    await expect(page.locator('#cursor')).toHaveText(`Ln ${lines.length}, Col ${lines.at(-1)!.length + 1}`);
 }
 test('executes every real example and displays host logs', async ({ page }) => {
     const errors: string[] = [];
@@ -304,4 +307,33 @@ test('checks JavaScript callers of a converted helper and supports keyboard Undo
     await edit(page, "import { calculateSubtotal } from './subtotal.ts';\nexport function run() { return calculateSubtotal('invalid'); }");
     await page.getByRole('tab', { name: /Problems/ }).click();
     await expect(page.locator('#problems')).toContainText("not assignable to parameter of type 'CartLine[]'");
+});
+
+test('keeps the workspace after a reload when its entry file is empty', async ({ page }) => {
+    await open(page);
+    await page.getByRole('tab', { name: 'greet.ts', exact: true }).click();
+    await edit(page, 'export const kept = 1;');
+    await page.getByRole('tab', { name: 'main.ts', exact: true }).click();
+    await edit(page, ' ');
+    await page.keyboard.press('Backspace');
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('jint-typescript-playground-v1')!).files);
+    await expect.poll(saved).toMatchObject({ 'main.ts': '', 'greet.ts': 'export const kept = 1;' });
+    await page.reload();
+    await page.getByRole('tab', { name: 'greet.ts', exact: true }).click();
+    await expect(page.locator('.view-lines')).toContainText('kept');
+});
+
+test('loads without taking keyboard focus and fits a phone screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await open(page, 'migration');
+    await expect(page.getByRole('textbox', { name: 'JavaScript code', exact: true })).not.toBeFocused();
+    await expect(page.getByRole('button', { name: 'Convert to TypeScript', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});
+
+test('reports a runtime that cannot start', async ({ page }) => {
+    test.skip(!site, 'The ASP.NET sample has no browser runtime to load.');
+    await page.route('**/_framework/Jint.*wasm', route => route.fulfill({ status: 404 }));
+    await page.goto('./');
+    await expect(page.locator('#toast')).toContainText('.NET could not start');
 });

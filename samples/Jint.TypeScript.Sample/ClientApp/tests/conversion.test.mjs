@@ -106,6 +106,8 @@ for (const [source, message] of [
     ['/** @param {string} unused */\nexport const n = 1;', 'not attached'],
     ['/** @property {string} unused */\nexport const n = 1;', '@typedef'],
     ['/** @template T */\nexport function f() { return 1; }', 'template'],
+    ['/** @template {string} T\n * @param {T} value */\nexport function f(value) { return value; }', 'Constrained'],
+    ['/** @param {string} other\n * @param {number} value */\nexport function f(value) { return value; }', 'does not match a parameter'],
     ['export const path = "./main.js"; export async function f() { return import(path); }', 'literal paths'],
 ]) test(`does not silently lose unsupported annotations: ${message}`, async () => {
     const result = await convert(source);
@@ -115,6 +117,7 @@ for (const [source, message] of [
 for (const [name, source] of [
     ['arrows', '/** @param {number} value\n * @returns {number} */\nexport const f = value => value*2;'],
     ['function expressions', '/** @param {number} value */\nexport const f = function(value) { return value*2; };'],
+    ['destructured parameters', '/** @param {{n: number}} input */\nexport function f({ n }) { return n; }'],
     ['nullable types', '/** @param {?string} value */\nexport function f(value) { return value ?? "none"; }'],
     ['optional object properties', '/** @typedef {{n: number, name?: string}} Value */\n/** @param {Value} value */\nexport function f(value) { return value.name ?? String(value.n); }'],
     ['local typedefs', 'export function f() {\n/** @typedef {number} Value */\n/** @type {Value} */\nconst n = 42; return n; }'],

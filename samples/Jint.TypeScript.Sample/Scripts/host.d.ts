@@ -1,5 +1,5 @@
 // Editor/type-checker declarations only. The C# host never loads this file.
-// Property/method casing matches HostServices.cs; JSON input uses camelCase.
+// Property/method casing matches the host object in PlaygroundRunner.cs; JSON input uses camelCase.
 interface HostServices {
     readonly RequestId: string;
     readonly ReceivedAt: string;

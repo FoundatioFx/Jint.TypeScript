@@ -21,7 +21,8 @@ let current: Example;
 let active = '';
 let loading = false;
 let revision = 0;
-let saveTimer: ReturnType<typeof setTimeout>;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let toastTimer: ReturnType<typeof setTimeout>;
 let runController: AbortController | undefined;
 let renameFrom: string | undefined;
 let workerAccessor: Awaited<ReturnType<typeof typescript.getTypeScriptWorker>> | undefined;
@@ -72,6 +73,7 @@ const editor = monaco.editor.create($('editor'), {
     tabSize: 4, insertSpaces: true, renderLineHighlight: 'all', smoothScrolling: true,
     fixedOverflowWidgets: true, useShadowDOM: false, ariaLabel: 'TypeScript code', bracketPairColorization: { enabled: true }
 });
+$('focus-hint').textContent = `${/Mac|iPhone|iPad/.test(navigator.platform) ? 'Ctrl+Shift+M' : 'Ctrl+M'}: Tab moves focus`;
 editor.onDidChangeCursorPosition(({ position }) => $('cursor').textContent = `Ln ${position.lineNumber}, Col ${position.column}`);
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => void run());
 const canUndoConversion = editor.createContextKey<boolean>('canUndoConversion', false);
@@ -93,6 +95,7 @@ function changed() {
     if (loading) return;
     revision++;
     clearConversionUndo();
+    $('conversion-status').hidden = true;
     if (!$('result').hidden || !$('runtime-error').hidden) {
         $('run-status').textContent = 'Edited — run again'; $('run-status').className = '';
     }
@@ -104,10 +107,10 @@ function changed() {
     renderTabs();
 }
 function save() {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
     if (!current) return;
-    const state: SavedWorkspace = { version: 1, example: current.id, entry: $<HTMLSelectElement>('entry').value,
-        active, files: files(), input: $<HTMLTextAreaElement>('input').value };
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); $('save-state').textContent = 'Saved locally'; }
+    try { localStorage.setItem(storageKey, JSON.stringify(workspaceSnapshot())); $('save-state').textContent = 'Saved locally'; }
     catch { $('save-state').textContent = 'Local save unavailable'; }
 }
 function addModel(name: string, source: string) {
@@ -115,8 +118,9 @@ function addModel(name: string, source: string) {
     models.set(name, model);
     model.onDidChangeContent(changed);
 }
-function activate(name: string) {
+function activate(name: string, focus = true) {
     if (active) views.set(active, editor.saveViewState());
+    if (name !== active) $('conversion-status').hidden = true;
     active = name;
     editor.setModel(models.get(name)!);
     const view = views.get(name);
@@ -125,8 +129,9 @@ function activate(name: string) {
     editor.updateOptions({ ariaLabel: languageFor(name) === 'javascript' ? 'JavaScript code' : 'TypeScript code' });
     updateConversionControls();
     renderTabs();
+    $('file-tabs').querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (!loading) save();
-    editor.focus();
+    if (focus) editor.focus();
 }
 function renderTabs() {
     const tabs = $('file-tabs');
@@ -150,7 +155,8 @@ function renderTabs() {
     if ([...entry.options].some(option => option.value === selected)) entry.value = selected;
     $<HTMLButtonElement>('delete-file').disabled = models.size <= 1;
 }
-function load(example: Example, saved?: SavedWorkspace) {
+// Tab indents inside the editor, so opening an example must leave the keyboard focus where it is.
+function load(example: Example, saved?: SavedWorkspace, focus = false) {
     clearConversionUndo();
     $('conversion-status').hidden = true;
     runController?.abort();
@@ -165,10 +171,12 @@ function load(example: Example, saved?: SavedWorkspace) {
     $<HTMLTextAreaElement>('input').value = saved?.input ?? JSON.stringify(example.input, null, 2);
     renderTabs();
     $<HTMLSelectElement>('entry').value = saved?.entry && models.has(saved.entry) ? saved.entry : example.entryFile;
-    activate(saved?.active && models.has(saved.active) ? saved.active : $<HTMLSelectElement>('entry').value || models.keys().next().value!);
+    activate(saved?.active && models.has(saved.active) ? saved.active : $<HTMLSelectElement>('entry').value || models.keys().next().value!, focus);
     clearResult();
     loading = false; revision++; save(); refreshLanguageService();
     $<HTMLButtonElement>('run').disabled = false;
+    // Before the first example arrives there is no workspace that a file action or an edit could apply to.
+    for (const area of document.querySelectorAll('[inert]')) area.removeAttribute('inert');
 }
 function clearResult() {
     $('empty-result').hidden = false; $('result').hidden = true; $('runtime-error').hidden = true; $('logs-panel').hidden = true;
@@ -262,6 +270,7 @@ async function run() {
     for (const model of models.values()) monaco.editor.setModelMarkers(model, 'runtime', []);
     const controller = new AbortController(); runController = controller;
     const runRevision = revision;
+    clearResult();
     $('run').textContent = '■ Stop'; $('run-status').textContent = 'Running…'; $('run-status').className = '';
     try {
         const result = await runtime.run({ files: snapshot, entryFile: $<HTMLSelectElement>('entry').value, input }, controller.signal);
@@ -282,15 +291,16 @@ async function run() {
                 startColumn: error.column ?? 1, endColumn: (error.column ?? 1) + 1 }]);
         }
     } catch (error) {
-        if (controller.signal.aborted) $('run-status').textContent = 'Canceled';
+        if (controller.signal.aborted) { if (runRevision === revision) $('run-status').textContent = 'Canceled'; }
         else { toast(error instanceof Error ? error.message : String(error)); $('run-status').textContent = runtimeKind === 'server' ? 'Connection failed' : 'Run failed'; }
     } finally {
         if (runController === controller) { runController = undefined; $('run').innerHTML = '▶ Run <kbd>Ctrl ↵</kbd>'; }
     }
 }
-function toast(message: string) {
-    $('toast').textContent = message; $('toast').hidden = false;
-    setTimeout(() => $('toast').hidden = true, 6000);
+function toast(message: string, kind: 'error' | 'success' = 'error') {
+    clearTimeout(toastTimer);
+    $('toast').textContent = message; $('toast').className = kind; $('toast').hidden = false;
+    toastTimer = setTimeout(() => $('toast').hidden = true, 6000);
 }
 async function confirmAction(title: string, description: string) {
     const dialog = $<HTMLDialogElement>('confirm-dialog');
@@ -325,7 +335,7 @@ $('file-form').onsubmit = event => {
         if (renameFrom) {
             const old = models.get(renameFrom)!; models.delete(renameFrom); old.dispose();
             if ($<HTMLSelectElement>('entry').value === renameFrom) { renderTabs(); $<HTMLSelectElement>('entry').value = name; }
-            toast(`Renamed ${renameFrom}. Update imports that use the old filename.`);
+            toast(`Renamed ${renameFrom}. Update imports that use the old filename.`, 'success');
         }
         activate(name); changed(); refreshLanguageService();
     }
@@ -345,7 +355,9 @@ function workspaceSnapshot(): SavedWorkspace {
 function updateConversionControls() {
     $('file-language').textContent = active.endsWith('.js') ? 'JavaScript · JSDoc' : 'TypeScript';
     $('convert-file').hidden = !active.endsWith('.js');
-    $<HTMLButtonElement>('convert-file').disabled = converting;
+    // Conversion replaces the models, so an open rename or delete dialog would refer to a disposed file.
+    for (const id of ['convert-file', 'rename-file', 'delete-file']) $<HTMLButtonElement>(id).disabled = converting;
+    if (models.size <= 1) $<HTMLButtonElement>('delete-file').disabled = true;
     $('convert-file').textContent = converting ? 'Converting…' : 'Convert to TypeScript';
     $('undo-conversion').hidden = !conversionUndo;
     canUndoConversion.set(!!conversionUndo);
@@ -354,8 +366,8 @@ function clearConversionUndo() { conversionUndo = undefined; updateConversionCon
 function undoConversion() {
     if (!conversionUndo) return;
     const before = conversionUndo;
-    load(current, before);
-    toast('Conversion undone. JavaScript and JSDoc restored.');
+    load(current, before, true);
+    toast('Conversion undone. JavaScript and JSDoc restored.', 'success');
 }
 $('undo-conversion').onclick = undoConversion;
 $('convert-file').onclick = async () => {
@@ -373,9 +385,9 @@ $('convert-file').onclick = async () => {
             $('conversion-status').hidden = false; return;
         }
         load(current, { ...before, files: result.files, active: result.file,
-            entry: before.entry === before.active ? result.file : before.entry });
+            entry: before.entry === before.active ? result.file : before.entry }, true);
         conversionUndo = before;
-        toast('Converted to TypeScript. Imports updated. Undo is available until your next edit.');
+        toast('Converted to TypeScript. Imports updated. Undo is available until your next edit.', 'success');
     } finally { converting = false; updateConversionControls(); }
 };
 
@@ -392,9 +404,10 @@ $('examples').onchange = async () => {
     }
     load(next);
 };
-window.addEventListener('pagehide', save);
+// An idle tab must not overwrite work that another tab saved later.
+window.addEventListener('pagehide', () => { if (saveTimer) save(); });
 document.addEventListener('keydown', event => {
-    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.defaultPrevented) { event.preventDefault(); void run(); }
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.defaultPrevented) { event.preventDefault(); if (!event.repeat) void run(); }
 });
 
 try {
@@ -406,8 +419,7 @@ try {
         if (value?.version === 1 && typeof value.input === 'string' && value.files && Object.keys(value.files).length <= 32
             && Object.keys(value.files).length > 0 && Object.entries(value.files).every(([name, text]) =>
                 /\.(ts|js)$/.test(name) && name.length <= 240 && !/[\\:\x00-\x1f]/.test(name)
-                && name.split('/').every(part => part && part !== '.' && part !== '..') && typeof text === 'string' && text.length <= 100_000)
-            && Object.values(value.files).reduce((sum, text) => sum + text.length, 0) <= 200_000 && value.files[value.entry]) saved = value;
+                && name.split('/').every(part => part && part !== '.' && part !== '..') && typeof text === 'string')) saved = value;
     } catch { /* A stale or unavailable local workspace does not prevent loading the examples. */ }
     load(examples.find(example => example.id === saved?.example) ?? examples[0], saved);
     // Monaco activates language services lazily after attaching a model. Its worker accessor

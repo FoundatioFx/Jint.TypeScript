@@ -17,6 +17,11 @@ const exportsPromise = (async () => {
   return assemblyExports.Jint.TypeScript.Playground.PlaygroundExports;
 })();
 
+// When an assembly download fails, dotnet.create() never settles; the failure is only an unhandled rejection.
+const reportStartFailure = event => postMessage({ type: "fatal", message: String(event.reason?.message ?? event.reason) });
+self.addEventListener("unhandledrejection", reportStartFailure);
+exportsPromise.then(() => self.removeEventListener("unhandledrejection", reportStartFailure), () => {});
+
 exportsPromise.then(
   exports => postMessage({ type: "ready", version: JSON.parse(exports.Version()), bootMs: Math.round(performance.now() - started) }),
   error => postMessage({ type: "fatal", message: String(error?.message ?? error) }));

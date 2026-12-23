@@ -78,7 +78,9 @@ public sealed class PlaygroundRunner
                 cancellationToken: cancellationToken);
             var json = output.IsUndefined() ? "null" : output.AsString();
             if (json.Length > 32_000) throw new InvalidOperationException("Result exceeds the 32,000-character display limit.");
-            using var document = JsonDocument.Parse(json);
+            // The response nests the result inside its own object, and JSON output rejects what parsing accepts:
+            // more than 64 levels, or half of a surrogate pair. Report the first and replace the second here.
+            using var document = JsonDocument.Parse(ReplaceLoneSurrogates(json), new() { MaxDepth = 60 });
             return new(true, document.RootElement.Clone(), logs, null, Elapsed());
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -87,6 +89,10 @@ public sealed class PlaygroundRunner
         }
         double Elapsed() => Math.Round(Stopwatch.GetElapsedTime(started).TotalMilliseconds, 2);
     }
+
+    // JSON.stringify writes a lone surrogate as a \ud8xx escape and a valid pair as text.
+    private static string ReplaceLoneSurrogates(string json) => !json.Contains("\\ud", StringComparison.Ordinal) ? json
+        : Regex.Replace(json, @"(?<!\\)((?:\\\\)*)\\ud[89a-f][0-9a-f]{2}", @"$1\ufffd", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     public static ScriptDiagnostic Describe(Exception error)
     {
