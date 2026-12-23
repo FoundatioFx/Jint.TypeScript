@@ -111,6 +111,25 @@ public class ArrowTests
     [InlineData("const f = true ? (x): any => x as Array<number> / 2 / 1 : null; f(84)")]
     [InlineData("const f = true ? (x): any => x as const ? x as { a: 1, b: 2 } : 0 : null; f(42)")]
     [InlineData("const o = { as: 42 }, f = true ? (x): any => x.as : null; f(o)")]
+    [InlineData("const f = true ? (x): number => { return x as Array<number> / 2; } : null; f(84)")]
+    [InlineData("const f = true ? (x): number => { let as = x; return (as as Array<number> / 2) + ((x satisfies { a: 1 } / 2)); } : null; f(42)")]
+    [InlineData("const type = 42, f = true ? (x): any => type as <K extends number, V>() => K : null; f(1)")]
+    // A nested ambiguous arrow claims the colon after its own body first.
+    [InlineData("const a = 42, T = 0, f = true ? (a) : T => T ? (b): number => b : 0; f")]
+    [InlineData("const f = true ? (a): any => a ? (b): Map<string, number> => b : 0 : null; f(1)(42)")]
+    [InlineData("const a = 42, f = true ? (a) : b => b ? ([1]) : c => c; f")]
+    [InlineData("const f = true ? (a): any => a ? ([42]) : b => b : null; f(1)[0]")]
+    [InlineData("const f = true ? (a): any => a ? (a ? 42 : 0) : b => b : null; f(1)")]
+    [InlineData("const f = false ? 1 : true ? () => (42) : b => b; f()")]
+    // A new line ends the body, so the colon of the next case is not its own.
+    [InlineData("const a = 42; let f; switch (1) { case 1: f = true ? (a) : b => b\n case 2: } f")]
+    [InlineData("const a = 42; let f; switch (1) { case 1: f = true ? (a) : b => { }\n case 2: } f")]
+    [InlineData("const f = true ? class A<T, U> { } > 1 : false ? (): Map<string, number> => 0 : 1; f ? 0 : 42")]
+    [InlineData("const f = true ? (x): any => x.\n  toString().\n  length : null; f(1) + 41")]
+    [InlineData("const async = (...x) => 42, f = true ? (x): any => async() : null; f(1)")]
+    [InlineData("const async = (...x) => 42, f = true ? (x): any => async(...x) : null; f([1])")]
+    [InlineData("const f = true ? (x): any => async (): Promise<number> => x : null; f(1)().then ? 42 : 0")]
+    [InlineData("const y = 40, f = false ? (y) : x => async (): Promise<number> => x; f(1)().then ? 42 : 0")]
     [InlineData("const f = true ? (x): any => (x ? (42) : 0) : null; f(1)")]
     [InlineData("const f = true ? (x): boolean => !/[:)]/.test(x) : null; f('a') ? 42 : 0")]
     [InlineData("const f = true ? (x): number => { let y = x\n++/[:)]/.lastIndex; return y; } : null; f(42)")]
@@ -126,6 +145,17 @@ public class ArrowTests
             + "]" + string.Concat(Enumerable.Repeat("})", 28));
         const int baseline = 10_000 + 28 * 10;
         new TypeScriptCompiler(new() { MaxTokenCount = baseline * 3 }).ParseScript(Nested("c ? (a) : ({k: "));
+        // Later alternatives must not scan a suffix that contains arrows again either.
+        foreach (var (open, close) in new[]
+        {
+            ("c ? (0) : x => ", ""), ("c ? (a) : x => ", ""), ("c ? (a): T => ", " : 0"), ("c ? (a) : x => (", ")"),
+            ("c ? (a): T => (", ") : 0"), ("c ? (a): T => { return ", "} : 0"), ("c ? (a) : [x => ", "]"), ("c ? (0) : (x => 1) ? ", " : 0")
+        })
+        {
+            var source = "v = " + string.Concat(Enumerable.Repeat(open, 60)) + "[" + string.Join(',', Enumerable.Repeat("1", 5000)) + "]"
+                + string.Concat(Enumerable.Repeat(close, 60)) + ";";
+            new TypeScriptCompiler(new() { MaxTokenCount = 40_000 }).ParseScript(source);
+        }
         // Deep runtime literals must not be measured against the type nesting limit.
         Compiler.ParseScript("v = c ? (a) : (" + new string('[', 80) + new string(']', 80) + ");");
     }

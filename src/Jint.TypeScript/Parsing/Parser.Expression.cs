@@ -1360,7 +1360,7 @@ internal partial class Parser
 
             Expect(TokenType.ParenRight);
 
-            if (canBeArrow) typedParameters |= TryParseArrowReturnType(typedParameters, context);
+            if (canBeArrow) typedParameters |= TryParseArrowReturnType(typedParameters, exprList.AsReadOnlySpan()!, ref destructuringErrors, context);
             if (canBeArrow && !CanInsertSemicolon() && Eat(TokenType.Arrow))
             {
                 CheckPatternErrors(ref destructuringErrors, isAssign: false);
@@ -2062,7 +2062,7 @@ internal partial class Parser
             elements.Add(element);
         }
 
-        if (allowTypeAnnotations) typedParameters |= TryParseArrowReturnType(typedParameters, context);
+        if (allowTypeAnnotations) typedParameters |= TryParseArrowReturnType(typedParameters, elements.AsReadOnlySpan(), ref destructuringErrors, context);
         if (typedParameters && (_tokenizer._type != TokenType.Arrow || CanInsertSemicolon()))
             TypeScriptError("ExpectedArrow", "Typed parameters require an arrow function");
         return ParserNodeList.From(ref elements);

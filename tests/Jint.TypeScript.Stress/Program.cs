@@ -18,7 +18,8 @@ string[] cases = ["deep-types", "raised-type-limit", "deep-syntax", "raised-synt
     "many-abstract-methods", "many-abstract-accessors", "many-erased-computed-fields",
     "deep-type-binding-arrays", "deep-type-binding-objects", "deep-computed-type-keys", "deep-type-accessors",
     "raised-type-binding-depth", "raised-computed-type-depth", "many-type-accessors", "many-computed-type-members", "many-type-binding-members",
-    "wide-type-binding", "long-computed-type-key", "deep-type-binding-lookahead", "nested-bigint-lookahead"];
+    "wide-type-binding", "long-computed-type-key", "deep-type-binding-lookahead", "nested-bigint-lookahead",
+    "nested-conditional-arrows", "nested-grouped-conditional-arrows", "deep-conditional-arrows", "many-conditional-arrows"];
 if (args.Length == 1)
 {
     Run(args[0]);
@@ -171,6 +172,19 @@ static void Run(string name)
             break;
         case "many-ambient":
             compiler.ParseScript(string.Concat(Enumerable.Repeat("declare const x: number;", 30000)));
+            break;
+        case "nested-conditional-arrows":
+            compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):x=>", 60)) + "[" + string.Join(',', Enumerable.Repeat("1", 50000)) + "];");
+            break;
+        case "nested-grouped-conditional-arrows":
+            compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):T=>(", 40)) + "[" + string.Join(',', Enumerable.Repeat("1", 50000)) + "]" + new string(')', 40) + ";");
+            break;
+        case "deep-conditional-arrows":
+            Expect("SyntaxDepthLimit", () => compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):T=>", 10000)) + "1;"));
+            Expect("SyntaxDepthLimit", () => compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):T=>(", 8000)) + "1;"));
+            break;
+        case "many-conditional-arrows":
+            compiler.ParseScript(string.Concat(Enumerable.Repeat("v=c?(a):T=>a;", 5000)) + string.Concat(Enumerable.Repeat("v=c?(a):T=>a:0;", 5000)));
             break;
         case "deep-syntax":
         case "raised-syntax-limit":

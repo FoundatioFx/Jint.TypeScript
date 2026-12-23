@@ -14,7 +14,11 @@ internal sealed partial class Parser
     private HashSet<int>? _expressionTypeCandidates;
     private List<(int Depth, int Index)>? _angleCandidates;
     private List<TokenType>? _lookaheadDelimiters;
-    private int _arrowFreeScanEnd;
+    private int _arrowFreeScanStart, _arrowFreeScanEnd;
+    private List<int>? _alternativePositions;
+    private Dictionary<int, bool>? _alternativesWithArrow;
+    private List<(int Position, bool ContainsArrow)>? _alternativeDelimiters;
+    private Dictionary<int, (int Position, int Line, int Column)>? _closedAlternativeDelimiters;
 
     private bool HasExpressionTypeArguments(bool maybeTypeParameters)
     {
@@ -447,12 +451,25 @@ internal sealed partial class Parser
         });
     }
 
-    private bool TryParseArrowReturnType(bool hasTypedParameters, ExpressionContext context)
+    private bool TryParseArrowReturnType(bool hasTypedParameters, ReadOnlySpan<Expression?> parameters,
+        ref DestructuringErrors destructuringErrors, ExpressionContext context)
     {
         if (_tokenizer._type != TokenType.Colon) return false;
         // Typed parameters already commit this construct to arrow grammar.
         if (hasTypedParameters) return ParseTypeAnnotation(returnType: true);
         var inConsequent = (context & ExpressionContext.ConditionalConsequent) != 0;
+        // An operand such as `(a ? b : c)` cannot be a parameter, so the colon is not its return type.
+        if (inConsequent)
+        {
+            if (!IsNullRef(ref destructuringErrors) && destructuringErrors.ParenthesizedBind >= 0) return false;
+            foreach (var parameter in parameters)
+                if (!CanBeBinding(parameter)) return false;
+        }
+        return IsArrowReturnType(inConsequent, requireColonAfterBody: inConsequent) && ParseTypeAnnotation(returnType: true);
+    }
+
+    private bool IsArrowReturnType(bool inConsequent, bool requireColonAfterBody)
+    {
         if (inConsequent && !AlternativeCanBeReturnType()) return false;
 
         // A colon after ')' can belong to `condition ? (expression) : value`.
@@ -467,7 +484,7 @@ internal sealed partial class Parser
             // `c ? (x) : y => z` is a conditional. As in tsc, the colon starts a return
             // type only when the conditional's own colon still follows the arrow body.
             isReturnType = probe._tokenizer._type == TokenType.Arrow && !probe.CanInsertSemicolon()
-                && (!inConsequent || probe.HasColonAfterArrowBody());
+                && (!requireColonAfterBody || probe.HasColonAfterArrowBody());
         }
         catch (ParseErrorException) { isReturnType = false; }
         catch (TypeScriptParseException exception) when (!exception.Code.EndsWith("Limit", StringComparison.Ordinal)
@@ -479,21 +496,26 @@ internal sealed partial class Parser
         {
             _tokenCount = probe._tokenCount;
         }
-        if (isReturnType) ParseTypeAnnotation(returnType: true);
         return isReturnType;
     }
 
     // Most alternatives contain no arrow at all. Establish that without throwing from
-    // the type grammar, and remember the scanned interval so nested conditionals do
-    // not scan the same alternative again.
+    // the type grammar, and remember what was scanned so that later alternatives, nested
+    // or not, do not scan it again.
     private bool AlternativeCanBeReturnType()
     {
-        if (_tokenizer._start < _arrowFreeScanEnd) return false;
+        var start = _tokenizer._start;
+        if (start >= _arrowFreeScanStart && start < _arrowFreeScanEnd) return false;
+        if (_alternativesWithArrow is not null && _alternativesWithArrow.TryGetValue(start, out var known)) return known;
         var probe = StartLookahead();
         var delimiters = _lookaheadDelimiters ??= new();
+        var positions = _alternativeDelimiters ??= new();
+        var alternatives = _alternativePositions ??= new();
         delimiters.Clear();
+        alternatives.Add(start);
         var openAngles = 0;
         var sawArrow = false;
+        var found = false;
         var afterOperand = false;
         probe._tokenizer.InType = true;
         try
@@ -505,20 +527,48 @@ internal sealed partial class Parser
                 if (probe.IsNeverInType(afterOperand, inBraces: delimiters.Count > 0 && delimiters[^1] == TokenType.BraceLeft)) break;
                 if (type == TokenType.Arrow)
                 {
-                    if (delimiters.Count == 0) return true;
                     sawArrow = true;
+                    if (delimiters.Count == 0)
+                    {
+                        found = true;
+                        break;
+                    }
+                    positions[^1] = (positions[^1].Position, true);
                 }
-                else if (type == TokenType.ParenLeft || type == TokenType.BracketLeft || type == TokenType.BraceLeft || type == TokenType.DollarBraceLeft)
+                else if (IsOpeningDelimiter(type))
+                {
+                    var position = probe._tokenizer._start;
+                    var containsArrow = false;
+                    if (_closedAlternativeDelimiters is not null && _closedAlternativeDelimiters.TryGetValue(position, out var closed))
+                    {
+                        sawArrow = containsArrow = true;
+                        // An earlier scan stopped before this delimiter closed.
+                        if (closed.Position < 0) break;
+                        probe._tokenizer._position = closed.Position;
+                        probe._tokenizer._currentLine = closed.Line;
+                        probe._tokenizer._lineStart = closed.Position - closed.Column;
+                    }
                     delimiters.Add(type);
-                else if (type == TokenType.ParenRight || type == TokenType.BracketRight || type == TokenType.BraceRight)
+                    positions.Add((position, containsArrow));
+                }
+                else if (IsClosingDelimiter(type))
                 {
                     if (delimiters.Count == 0) break;
+                    var opened = positions[^1];
                     delimiters.RemoveAt(delimiters.Count - 1);
+                    positions.RemoveAt(positions.Count - 1);
+                    if (opened.ContainsArrow)
+                    {
+                        (_closedAlternativeDelimiters ??= new())[opened.Position] =
+                            (probe._tokenizer._start, probe._tokenizer._startLocation.Line, probe._tokenizer._startLocation.Column);
+                        if (positions.Count > 0) positions[^1] = (positions[^1].Position, true);
+                    }
                 }
                 else if (delimiters.Count == 0)
                 {
                     if (probe.IsTypeOperator("<")) openAngles++;
-                    else if (probe.IsTypeOperator(">")) openAngles--;
+                    else if (probe.IsTypeOperator(">")) openAngles = Math.Max(0, openAngles - 1);
+                    else if (type == TokenType.Colon) alternatives.Add(probe._tokenizer._start);
                     else if (type == TokenType.Semicolon || (type == TokenType.Comma && openAngles <= 0)) break;
                 }
                 afterOperand = probe.IsTypeOperand();
@@ -527,132 +577,14 @@ internal sealed partial class Parser
         catch (ParseErrorException) { /* Let the expression parser report lexical errors in context. */ }
         finally
         {
-            if (!sawArrow) _arrowFreeScanEnd = probe._tokenizer._start;
+            if (!sawArrow) (_arrowFreeScanStart, _arrowFreeScanEnd) = (start, probe._tokenizer._start);
+            else foreach (var alternative in alternatives) (_alternativesWithArrow ??= new())[alternative] = found;
+            if (sawArrow) foreach (var opened in positions) (_closedAlternativeDelimiters ??= new())[opened.Position] = (-1, 0, 0);
             _tokenCount = probe._tokenCount;
             delimiters.Clear();
+            positions.Clear();
+            alternatives.Clear();
         }
-        return false;
-    }
-
-    private bool HasColonAfterArrowBody()
-    {
-        var depth = 0;
-        var conditionals = 0;
-        // A function or class head at depth zero can contain commas and a return type.
-        var inHead = false;
-        // `(x: T): U` can only be an arrow's parameters, so its colon starts a return type.
-        // `(x): U` is ambiguous; as in tsc, that colon belongs to the conditional.
-        var inParameters = false;
-        var typedParameters = false;
-        var innerConditionals = 0;
-        // Probes do not advance monotonically, so an earlier scan's candidates do not apply.
-        _typeArgumentScanEnd = 0;
-        // No parser drives this scan, so let the tokenizer tell a regex from a division,
-        // as it does when used on its own. The body starts inside an expression.
-        _tokenizer._trackRegExpContext = _tokenizer._expressionAllowed = true;
-        _tokenizer._contextStack.Push(TokenContext.ParensInExpression);
-        try
-        {
-            var afterOperand = false;
-            TokenType beforePrevious, previous = TokenType.Arrow;
-            var type = previous;
-            var tokenContext = _tokenizer.CurrentContext;
-            var afterAsync = false;
-            NextInArrowBody();
-            while (_tokenizer._type != TokenType.EOF)
-            {
-                beforePrevious = previous;
-                previous = type;
-                type = _tokenizer._type;
-                // `x!` and `x++` end an operand, but on a new line the operator is a prefix.
-                if (afterOperand && (type == TokenType.PrefixOp || type == TokenType.IncDec))
-                    _tokenizer._expressionAllowed = CanInsertSemicolon();
-                // JavaScript has no colon between a function's parameters and its body.
-                if (type == TokenType.Colon && previous == TokenType.ParenRight && tokenContext.Kind == TokenContextKind.Function)
-                    _tokenizer._contextStack.Push(tokenContext);
-                // After that return type, a generator's body looks like an object literal.
-                else if (type == TokenType.BraceLeft && tokenContext.Generator)
-                    _tokenizer.OverrideContext(TokenContext.BracketsInStatement);
-                // Whether `async function` is an expression depends on what precedes `async`.
-                else if (type == TokenType.Function && afterAsync)
-                {
-                    _tokenizer._contextStack.Pop();
-                    Tokenizer.UpdateContext_FunctionOrClass(_tokenizer, beforePrevious);
-                }
-                var followsOperand = afterOperand;
-                afterOperand = !_tokenizer._expressionAllowed;
-                var skippedTypes = false;
-                if (type == TokenType.ParenLeft || type == TokenType.BracketLeft || type == TokenType.BraceLeft || type == TokenType.DollarBraceLeft)
-                {
-                    if (depth++ == 0)
-                    {
-                        if (type == TokenType.BraceLeft) inHead = false;
-                        inParameters = type == TokenType.ParenLeft && !inHead && (!followsOperand || afterAsync);
-                        typedParameters = false;
-                        innerConditionals = 0;
-                    }
-                }
-                else if (type == TokenType.ParenRight || type == TokenType.BracketRight || type == TokenType.BraceRight)
-                {
-                    if (--depth < 0) return false;
-                    if (depth == 0 && inParameters) typedParameters |= previous == TokenType.ParenLeft;
-                }
-                else if (depth == 1 && inParameters)
-                {
-                    // A colon after `)` is a nested function's return type, or belongs to a conditional.
-                    if (type == TokenType.Question) innerConditionals++;
-                    else if (type == TokenType.Ellipsis
-                        || (type == TokenType.Colon && previous != TokenType.ParenRight && (previous == TokenType.Question || innerConditionals-- == 0)))
-                        typedParameters = true;
-                }
-                else if (depth == 0)
-                {
-                    if (type == TokenType.Semicolon || (type == TokenType.Comma && !inHead)) return false;
-                    if (type == TokenType.Question) conditionals++;
-                    else if (type == TokenType.Colon && (inHead || (typedParameters && previous == TokenType.ParenRight))) skippedTypes = ParseTypeAnnotation(returnType: true);
-                    else if (type == TokenType.Colon && conditionals-- == 0) return true;
-                    else if ((type == TokenType.Function || type == TokenType.Class) && previous != TokenType.Dot && previous != TokenType.QuestionDot)
-                        inHead = true;
-                    else if (followsOperand && previous != TokenType.Dot && previous != TokenType.QuestionDot && IsAssertionOperator(minPrecedence: -1))
-                    {
-                        // A type can end in `>`, after which a slash still divides.
-                        _tokenizer._trackRegExpContext = false;
-                        ParseAssertionType();
-                        _tokenizer._trackRegExpContext = true;
-                        _tokenizer._expressionAllowed = _tokenizer._type.BeforeExpression;
-                        skippedTypes = afterOperand = true;
-                    }
-                    else if (IsExpressionTypeArgumentStart())
-                        skippedTypes = SkipTypeListInArrowBody(beforePrevious, previous, ref afterOperand, followsOperand, inHead, afterAsync);
-                }
-                afterAsync = previous != TokenType.Dot && previous != TokenType.QuestionDot && IsContextual("async");
-                tokenContext = _tokenizer.CurrentContext;
-                if (!skippedTypes) NextInArrowBody();
-            }
-            return false;
-        }
-        finally { _tokenizer._trackRegExpContext = false; }
-    }
-
-    // The real parse validates escapes; tagged templates such as String.raw allow any.
-    private void NextInArrowBody() => Next(ignoreEscapeSequenceInKeyword: true, requireValidEscapeSequenceInTemplate: false);
-
-    // Skips type parameters or arguments, whose commas do not end the arrow body.
-    // Returns false for a comparison or shift.
-    private bool SkipTypeListInArrowBody(TokenType beforePrevious, TokenType previous, ref bool afterOperand, bool followsOperand, bool inHead, bool afterAsync)
-    {
-        static bool StartsHead(TokenType type) => type == TokenType.Function || type == TokenType.Class || type == TokenType.Star;
-        if ((!followsOperand && previous != TokenType.QuestionDot)
-            || (inHead && (StartsHead(previous) || (previous == TokenType.Name && StartsHead(beforePrevious))))
-            || (afterAsync && IsAsyncTypeParameterHead()))
-        {
-            ParseRuntimeTypeParameters(allowVariance: inHead);
-            return true;
-        }
-        if (!inHead && previous != TokenType.QuestionDot && !HasExpressionTypeArguments(maybeTypeParameters: false))
-            return false;
-        ParseRuntimeTypeArguments();
-        afterOperand = true;
-        return true;
+        return found;
     }
 }

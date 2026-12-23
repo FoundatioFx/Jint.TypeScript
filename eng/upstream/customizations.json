@@ -26,6 +26,7 @@
   "ownedFiles": [
     "Parser.PublicAst.cs",
     "Parser.TypeScript.Ambient.cs",
+    "Parser.TypeScript.ArrowBodies.cs",
     "Parser.TypeScript.Assertions.cs",
     "Parser.TypeScript.Classes.cs",
     "Parser.TypeScript.Declarations.cs",

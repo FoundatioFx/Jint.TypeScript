@@ -19,6 +19,18 @@ internal sealed partial class Tokenizer
     // each nested probe would convert the same literal again.
     internal bool DiscardBigIntValues;
 
+    // Makes Next() read the current token again.
+    internal void RewindToken()
+    {
+        _position = _start;
+        _currentLine = _startLocation.Line;
+        _lineStart = _start - _startLocation.Column;
+        _start = _lastTokenStart;
+        _startLocation = _lastTokenStartLocation;
+        _end = _lastTokenEnd;
+        _endLocation = _lastTokenEndLocation;
+    }
+
     internal void RescanTypeBoundary()
     {
         if (_type != TokenType.Relational && !(InType && _type == TokenType.BitShift)) return;
