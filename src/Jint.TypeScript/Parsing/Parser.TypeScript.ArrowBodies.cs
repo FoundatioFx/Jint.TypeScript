@@ -23,11 +23,16 @@ internal sealed partial class Parser
     // What can come next in delimiters that may hold bindings, as in `(a, { b: [c] = [] })`.
     private enum BindingState : byte { NotBindings, Element, Target, AfterKey, AfterLiteralKey, AfterTarget, Default }
 
+    // Where a block is in a declaration. From Target on, as in `let x` or `let x: T`, it can
+    // end a line without a semicolon, and a slash then starts a regex instead of dividing.
+    private enum DeclarationState : byte { None, Keyword, Initializer, Target, VariableType, OtherType }
+
     private struct OpenDelimiter
     {
         public int Position, Conditionals;
         public TokenType Type;
         public BindingState Bindings;
+        public DeclarationState Declaration;
         // `(x: T): U` can only be an arrow's parameters. `(x): U` can also be an operand.
         public bool StartsExpression, FollowsAsync, HasTypedParameters, IsNestedPattern, IsArrowBody, ContainsArrow;
     }
@@ -95,6 +100,7 @@ internal sealed partial class Parser
             // A statement on the next line ends the body without a semicolon.
             if (delimiters.Count == 0 && followsOperand && !afterDot && !inHead && !afterAwait && StartsStatement(type) && CanInsertSemicolon()) break;
 
+            if (delimiters.Count > 0 && delimiters[^1].Type == TokenType.BraceLeft) AdvanceDeclaration(ref AsSpan(delimiters)[^1].Declaration, previous, afterDot);
             var opensPattern = delimiters.Count > 0 && AdvanceBindings(ref AsSpan(delimiters)[^1]);
             var skippedTypes = false;
             var skippedTypeParameters = false;
@@ -161,14 +167,8 @@ internal sealed partial class Parser
                 // Type arguments are read as plain tokens here, but a slash after them still divides.
                 else if (followsOperand && IsExpressionTypeArgumentStart()) HasExpressionTypeArguments(maybeTypeParameters: false);
                 else if (_divisionAfterTypeArguments >= 0 && (type == TokenType.Relational || type == TokenType.BitShift)
-                    && _tokenizer.NextTokenPosition(out var line, out _) == _divisionAfterTypeArguments)
-                {
-                    // Below `let x: Foo<T>` without a semicolon, a regex can start the next statement.
-                    // This scan does not track declarations, so on a new line in braces only a slash
-                    // before a space divides.
-                    _tokenizer._expressionAllowed = delimiter.Type == TokenType.BraceLeft && line != _tokenizer._currentLine
-                        && !char.IsWhiteSpace((char)_tokenizer.CharCodeAt(_divisionAfterTypeArguments + 1));
-                }
+                    && _tokenizer.NextTokenPosition(out _, out _) == _divisionAfterTypeArguments)
+                    _tokenizer._expressionAllowed = false;
             }
             else if (type == TokenType.Semicolon || (type == TokenType.Comma && !inHead)) break;
             else if (type == TokenType.Question) conditionals++;
@@ -205,9 +205,45 @@ internal sealed partial class Parser
             asyncStartsExpression = startsExpression;
             afterAwait = !skippedTypes && !afterDot && IsContextual("await");
             tokenContext = _tokenizer.CurrentContext;
-            if (!skippedTypes) NextInArrowBody();
+            if (skippedTypes) continue;
+            if (delimiters.Count > 0 && delimiters[^1].Declaration >= DeclarationState.Target && IsBeforeSlash()) _tokenizer._expressionAllowed = true;
+            NextInArrowBody();
         }
         EndArrows();
+    }
+
+    private void AdvanceDeclaration(ref DeclarationState state, TokenType previous, bool afterDot)
+    {
+        var type = _tokenizer._type;
+        if (type == TokenType.Semicolon) state = DeclarationState.None;
+        else if (!afterDot && (type == TokenType.Const || type == TokenType.Var || IsContextual("let") || IsContextual("using"))) state = DeclarationState.Keyword;
+        // Only a declaration has two names in a row on one line.
+        else if (type == TokenType.Name && previous == TokenType.Name && !CanInsertSemicolon() && !IsContextual("as") && !IsContextual("satisfies")
+            && _tokenizer._input.AsSpan(0, _tokenizer._lastTokenEnd)[_tokenizer._lastTokenStart..] is "type" or "interface")
+            state = DeclarationState.OtherType;
+        else
+            state = state switch
+            {
+                DeclarationState.Keyword => type == TokenType.Name || type == TokenType.BraceLeft || type == TokenType.BracketLeft
+                    ? DeclarationState.Target
+                    // The comma can also separate type arguments in an initializer.
+                    : previous == TokenType.Comma ? DeclarationState.Initializer : DeclarationState.None,
+                DeclarationState.Target when type == TokenType.Colon => DeclarationState.VariableType,
+                DeclarationState.Target when type == TokenType.PrefixOp => state,
+                DeclarationState.Target or DeclarationState.Initializer => type == TokenType.Comma ? DeclarationState.Keyword : DeclarationState.Initializer,
+                DeclarationState.VariableType when type == TokenType.Eq => DeclarationState.Initializer,
+                DeclarationState.VariableType or DeclarationState.OtherType when !afterDot && EndsTypeAtNewLine(previous) => DeclarationState.None,
+                _ => state
+            };
+    }
+
+    // A type continues on the next line only after or before an operator.
+    private bool EndsTypeAtNewLine(TokenType previous)
+    {
+        var type = _tokenizer._type;
+        return (StartsStatement(type) || type == TokenType.ParenLeft || type == TokenType.BracketLeft || type == TokenType.PlusMinus || type == TokenType.BackQuote)
+            && type != TokenType.Extends && CanInsertSemicolon()
+            && (!previous.BeforeExpression || previous == TokenType.Void || (previous != TokenType.Arrow && _tokenizer._input[_tokenizer._lastTokenEnd - 1] == '>'));
     }
 
     // Follows the binding grammar, so that an operand such as `(a ? b : c)` or `([1])` is not
@@ -329,7 +365,8 @@ internal sealed partial class Parser
         {
             '=' or ':' or ';' or ',' or '.' or '?' or '!' or ')' or ']' or '}' => false,
             '(' or '<' or '{' when canBeDeclaration => _tokenizer._input.AsSpan(0, _tokenizer._lastTokenEnd)[_tokenizer._lastTokenStart..]
-                is not ("get" or "set" or "static" or "async" or "accessor" or "interface" or "type"),
+                is not ("get" or "set" or "static" or "async" or "accessor" or "interface")
+                && (_tokenizer.CharCodeAt(next) != '<' || _tokenizer._input.AsSpan(0, _tokenizer._lastTokenEnd)[_tokenizer._lastTokenStart..] is not "type"),
             _ => true
         };
     }
@@ -372,8 +409,10 @@ internal sealed partial class Parser
     // To the tokenizer the closing `>` is an operator, after which a slash starts a regex.
     private void AllowDivisionAfterTypeArguments()
     {
-        if (_tokenizer.CharCodeAt(_tokenizer.NextTokenPosition(out _, out _)) == '/') _tokenizer._expressionAllowed = false;
+        if (IsBeforeSlash()) _tokenizer._expressionAllowed = false;
     }
+
+    private bool IsBeforeSlash() => _tokenizer.CharCodeAt(_tokenizer.NextTokenPosition(out _, out _)) == '/';
 
     private static bool StartsStatement(TokenType type) =>
         type == TokenType.Name || type == TokenType.Number || type == TokenType.String || type == TokenType.BigInt || type == TokenType.RegExp
