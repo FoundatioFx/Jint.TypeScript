@@ -321,7 +321,7 @@ internal partial class Parser
             if (expr is Identifier && IsOptionalParameterQuestion()) return expr;
             Next();
 
-            var consequent = ParseMaybeAssign(ref NullRef<DestructuringErrors>());
+            var consequent = ParseMaybeAssign(ref NullRef<DestructuringErrors>(), ExpressionContext.ConditionalConsequent);
 
             Expect(TokenType.Colon);
             var alternate = ParseMaybeAssign(ref NullRef<DestructuringErrors>(), context);
@@ -770,7 +770,7 @@ internal partial class Parser
         }
 
         var requireGenericArrow = false;
-        if (IsExpressionTypeArgumentStart() && (optional || HasExpressionTypeArguments()))
+        if (IsExpressionTypeArgumentStart() && (optional || HasExpressionTypeArguments(maybeAsyncArrow)))
         {
             requireGenericArrow = ParseGenericSubscript(baseExpr, noCalls, ref maybeAsyncArrow, ref optional, ref optionalChainPos);
         }
@@ -820,7 +820,7 @@ internal partial class Parser
 
             NodeList<Expression> exprList = ParseExprList(close: TokenType.ParenRight,
                 allowTrailingComma: _tokenizerOptions._ecmaVersion >= EcmaVersion.ES8, allowEmptyItem: false,
-                ref destructuringErrors, allowTypeAnnotations: maybeAsyncArrow && !optional)!;
+                ref destructuringErrors, allowTypeAnnotations: maybeAsyncArrow && !optional, context)!;
 
             if (maybeAsyncArrow && !optional && !CanInsertSemicolon() && Eat(TokenType.Arrow))
             {
@@ -1360,7 +1360,7 @@ internal partial class Parser
 
             Expect(TokenType.ParenRight);
 
-            if (canBeArrow) typedParameters |= TryParseArrowReturnType(typedParameters);
+            if (canBeArrow) typedParameters |= TryParseArrowReturnType(typedParameters, context);
             if (canBeArrow && !CanInsertSemicolon() && Eat(TokenType.Arrow))
             {
                 CheckPatternErrors(ref destructuringErrors, isAssign: false);
@@ -2009,7 +2009,8 @@ internal partial class Parser
     // `allowEmpty` can be turned on to allow subsequent commas with
     // nothing in between them to be parsed as `null` (which is needed
     // for array literals).
-    private NodeList<Expression?> ParseExprList(TokenType close, bool allowTrailingComma, bool allowEmptyItem, ref DestructuringErrors destructuringErrors, bool allowTypeAnnotations = false)
+    private NodeList<Expression?> ParseExprList(TokenType close, bool allowTrailingComma, bool allowEmptyItem, ref DestructuringErrors destructuringErrors, bool allowTypeAnnotations = false,
+        ExpressionContext context = ExpressionContext.Default)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseExprList = function`
 
@@ -2061,7 +2062,7 @@ internal partial class Parser
             elements.Add(element);
         }
 
-        if (allowTypeAnnotations) typedParameters |= TryParseArrowReturnType(typedParameters);
+        if (allowTypeAnnotations) typedParameters |= TryParseArrowReturnType(typedParameters, context);
         if (typedParameters && (_tokenizer._type != TokenType.Arrow || CanInsertSemicolon()))
             TypeScriptError("ExpectedArrow", "Typed parameters require an arrow function");
         return ParserNodeList.From(ref elements);

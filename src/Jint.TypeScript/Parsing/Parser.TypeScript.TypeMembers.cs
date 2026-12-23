@@ -71,7 +71,7 @@ internal sealed partial class Parser
                 TypeScriptError("UnsupportedComputedTypeKey", "Use a named symbol, qualified name or literal for a computed type key");
             Next();
         }
-        EnterTypeMemberNesting();
+        EnterTypeNesting();
         try
         {
             while (reference)
@@ -99,10 +99,10 @@ internal sealed partial class Parser
     {
         if (_tokenizer._type != TokenType.BraceLeft && _tokenizer._type != TokenType.BracketLeft)
         {
-            ReadTypeIdentifier();
+            ReadTypeName();
             return;
         }
-        EnterTypeMemberNesting();
+        EnterTypeNesting();
         try
         {
             var array = _tokenizer._type == TokenType.BracketLeft;
@@ -112,7 +112,7 @@ internal sealed partial class Parser
             {
                 if (array && Eat(TokenType.Comma)) continue;
                 var rest = Eat(TokenType.Ellipsis);
-                if (rest && !array) ReadTypeIdentifier();
+                if (rest && !array) ReadTypeName();
                 else if (array) ParseTypeBinding();
                 else
                 {
@@ -131,9 +131,10 @@ internal sealed partial class Parser
         finally { _typeDepth--; }
     }
 
-    private void EnterTypeMemberNesting()
+    private void EnterTypeNesting()
     {
         if (++_typeDepth > Limits.MaxTypeDepth) TypeScriptError("TypeDepthLimit", "Type nesting limit exceeded");
+        // Keep even a caller-raised type depth from exhausting the native stack.
         try { StackGuard.EnsureSufficientExecutionStack(_typeDepth); }
         catch (InsufficientExecutionStackException) { TypeScriptError("TypeDepthLimit", "Insufficient stack for type nesting"); }
     }
@@ -147,6 +148,7 @@ internal sealed partial class Parser
         // case on the stack, and grow only when callers permit unusually deep types.
         Span<byte> delimiters = stackalloc byte[64];
         var depth = 0;
+        var initializer = false;
         do
         {
             var type = _tokenizer._type;
@@ -167,9 +169,16 @@ internal sealed partial class Parser
                 var expected = type == TokenType.BracketRight ? 2 : type == TokenType.ParenRight ? 3 : 1;
                 if (delimiters[--depth] != expected) return false;
             }
-            else if (type == TokenType.EOF) return false;
+            // An object or tuple type usually differs from a pattern within a few tokens.
+            // Do not walk the rest of a large runtime literal after a conditional's colon.
+            else if (type == TokenType.Eq) initializer = true;
+            else if (type == TokenType.EOF || (!initializer && !CanOccurInTypeBinding(type))) return false;
             Next();
         } while (depth != 0);
         return true;
     }
+
+    private static bool CanOccurInTypeBinding(TokenType type) =>
+        type == TokenType.Name || type.Keyword is not null || type == TokenType.Comma || type == TokenType.Colon
+        || type == TokenType.Ellipsis || type == TokenType.Dot || type == TokenType.PlusMinus || type == TokenType.String || type == TokenType.Number || type == TokenType.BigInt;
 }

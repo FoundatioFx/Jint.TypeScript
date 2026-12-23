@@ -15,6 +15,10 @@ internal sealed partial class Tokenizer
 
     internal bool InType;
 
+    // Lookahead never uses literal values. Converting a long BigInt is quadratic, and
+    // each nested probe would convert the same literal again.
+    internal bool DiscardBigIntValues;
+
     internal void RescanTypeBoundary()
     {
         if (_type != TokenType.Relational && !(InType && _type == TokenType.BitShift)) return;

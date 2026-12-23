@@ -29419,6 +29419,101 @@
       "source": "declare interface I {get value():number;} export const answer=42;",
       "module": true,
       "javascript": "export const answer = 42;\n"
+    },
+    {
+      "name": "ambiguity-0",
+      "source": "\"use strict\";\nconst x=5, n=4; x < 0 ? 0 : x > (n - 1) ? n - 1 : x;",
+      "javascript": "\"use strict\";\nconst x = 5, n = 4;\nx < 0 ? 0 : x > (n - 1) ? n - 1 : x;\n"
+    },
+    {
+      "name": "ambiguity-1",
+      "source": "\"use strict\";\nconst f=(...a)=>a.length, a=1, b=2, c=3, d=4; f(a < b - 1, c > (d));",
+      "javascript": "\"use strict\";\nconst f = (...a) => a.length, a = 1, b = 2, c = 3, d = 4;\nf(a < b - 1, c > (d));\n"
+    },
+    {
+      "name": "ambiguity-2",
+      "source": "\"use strict\";\nconst i=1, n=2, j=3; String([i < n, j >\n -1]);",
+      "javascript": "\"use strict\";\nconst i = 1, n = 2, j = 3;\nString([i < n, j >\n        -1]);\n"
+    },
+    {
+      "name": "ambiguity-3",
+      "source": "\"use strict\";\nconst a=1, b=2, z=3, w=1; const lo = a < b\nconst hi = z > (w); String([lo, hi]);",
+      "javascript": "\"use strict\";\nconst a = 1, b = 2, z = 3, w = 1;\nconst lo = a < b;\nconst hi = z > (w);\nString([lo, hi]);\n"
+    },
+    {
+      "name": "ambiguity-4",
+      "source": "\"use strict\";\nconst a=1; a << 24 >> (24);",
+      "javascript": "\"use strict\";\nconst a = 1;\na << 24 >> (24);\n"
+    },
+    {
+      "name": "ambiguity-5",
+      "source": "\"use strict\";\nconst a=1, b=2, c=3; String([a < b, b > c]);",
+      "javascript": "\"use strict\";\nconst a = 1, b = 2, c = 3;\nString([a < b, b > c]);\n"
+    },
+    {
+      "name": "ambiguity-6",
+      "source": "\"use strict\";\nconst f=x=>x, z={}; f<z.infer<typeof z>>(1);",
+      "javascript": "\"use strict\";\nconst f = x => x, z = {};\nf(1);\n"
+    },
+    {
+      "name": "ambiguity-7",
+      "source": "\"use strict\";\nconst f=x=>x; f<{ value: number }[], (a: string) => void>(1);",
+      "javascript": "\"use strict\";\nconst f = x => x;\nf(1);\n"
+    },
+    {
+      "name": "ambiguity-8",
+      "source": "\"use strict\";\nconst f=x=>x; f<typeof f>(1) as number;",
+      "javascript": "\"use strict\";\nconst f = x => x;\nf(1);\n"
+    },
+    {
+      "name": "ambiguity-9",
+      "source": "\"use strict\";\nconst flag=true, h=1; const r = flag ? (h) : x => x; r;",
+      "javascript": "\"use strict\";\nconst flag = true, h = 1;\nconst r = flag ? (h) : x => x;\nr;\n"
+    },
+    {
+      "name": "ambiguity-10",
+      "source": "\"use strict\";\nconst c=false; const r = c ? x => ({a:x}) : x => ({b:x}); JSON.stringify(r(1));",
+      "javascript": "\"use strict\";\nconst c = false;\nconst r = c ? x => ({ a: x }) : x => ({ b: x });\nJSON.stringify(r(1));\n"
+    },
+    {
+      "name": "ambiguity-11",
+      "source": "\"use strict\";\nconst c=true; const r = c ? (x): number => x : null; r(42);",
+      "javascript": "\"use strict\";\nconst c = true;\nconst r = c ? (x) => x : null;\nr(42);\n"
+    },
+    {
+      "name": "ambiguity-12",
+      "source": "\"use strict\";\nconst c=true; const r = c ? (x: number): number => x + 1 : (y: number): number => y; r(1);",
+      "javascript": "\"use strict\";\nconst c = true;\nconst r = c ? (x) => x + 1 : (y) => y;\nr(1);\n"
+    },
+    {
+      "name": "ambiguity-13",
+      "source": "\"use strict\";\nconst c=true, d=false; const r = c ? d ? 1 : (x): number => x : 2; r(3);",
+      "javascript": "\"use strict\";\nconst c = true, d = false;\nconst r = c ? d ? 1 : (x) => x : 2;\nr(3);\n"
+    },
+    {
+      "name": "ambiguity-14",
+      "source": "\"use strict\";\ntry { throw 1; } catch (e: unknown) { e; }",
+      "javascript": "\"use strict\";\ntry {\n    throw 1;\n}\ncatch (e) {\n    e;\n}\n"
+    },
+    {
+      "name": "ambiguity-15",
+      "source": "\"use strict\";\ntry { throw {message: 42}; } catch ({ message }: any) { message; }",
+      "javascript": "\"use strict\";\ntry {\n    throw { message: 42 };\n}\ncatch ({ message }) {\n    message;\n}\n"
+    },
+    {
+      "name": "ambiguity-16",
+      "source": "\"use strict\";\nlet value!: number; value = 42; value;",
+      "javascript": "\"use strict\";\nlet value;\nvalue = 42;\nvalue;\n"
+    },
+    {
+      "name": "ambiguity-17",
+      "source": "\"use strict\";\ntype E<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false; 42;",
+      "javascript": "\"use strict\";\n42;\n"
+    },
+    {
+      "name": "ambiguity-18",
+      "source": "\"use strict\";\ntype F = A extends (x: any) => infer R ? R : never; 42;",
+      "javascript": "\"use strict\";\n42;\n"
     }
   ]
 }

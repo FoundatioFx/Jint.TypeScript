@@ -60,12 +60,56 @@ public class HardeningTests
     [InlineData("a < `text<T>(x)`")]
     [InlineData("a < `${b < c}`")]
     [InlineData("a < 'text<T>(x)'")]
+    [InlineData("x < 0 ? 0 : x > (n - 1) ? n - 1 : x")]
+    [InlineData("a.sort((x, y) => x < y ? -1 : x > (y) ? 1 : 0)")]
+    [InlineData("const lo = a < b\nconst hi = z > (w)")]
+    [InlineData("lo = a < b\nhi = z > (w)")]
+    [InlineData("a < b\nfoo(c > (d))")]
+    [InlineData("s > 32 ? v << (s - 32) : v >> (32 - s)")]
+    [InlineData("f(a < b - 1, c > (d))")]
+    [InlineData("f(a < b + 1, c > (d))")]
+    [InlineData("f(a < b % 2, c > (d))")]
+    [InlineData("f(a < b?.c, d > (e))")]
+    [InlineData("f(a < b, x += c > (d))")]
+    [InlineData("f({a: x < 1, b: y > (2)})")]
+    [InlineData("while (n < items.filter(function (i) { var lo = i.a < min; var hi = i.b > (max - 1); return lo === hi; }).length) n++")]
+    [InlineData("a << 24 >> (24)")]
+    [InlineData("[i < n, j >\n -1]")]
+    [InlineData("[i < n, j >\n +1]")]
     public void Preserves_unambiguous_comparisons_and_shifts(string source)
     {
         var expected = new Parser().ParseScript(source);
         var actual = Compiler.ParseScript(source);
         Assert.Equal(expected.ToJson(new AstToJsonOptions { IncludeRange = true, IncludeLineColumn = true }),
             actual.ToJson(new AstToJsonOptions { IncludeRange = true, IncludeLineColumn = true }));
+    }
+
+    [Theory]
+    [InlineData("f<A[B] extends C ? D : E>(42)")]
+    [InlineData("f<-1, 'text', typeof x.y, void, null>(42)")]
+    [InlineData("f<<const T extends A = B>(x: T) => T>(42)")]
+    [InlineData("f<{-readonly [K in keyof T]-?: T[K]}, [a?: A, ...b: B]>(42)")]
+    [InlineData("f<(x: unknown) => x is Module.default>(42)")]
+    [InlineData("f<z.infer<typeof x>, 'text'>(42)")]
+    [InlineData("f<A.readonly<B>, A.is.keyof>(42)")]
+    [InlineData("f<import('m').T, new () => A, abstract new () => B>(42)")]
+    public void Recognizes_type_arguments_with_every_boundary_token(string source)
+    {
+        var expected = new Engine().Evaluate("const x = 1, f = value => value; f(42)").AsNumber();
+        Assert.Equal(expected, new Engine().Evaluate(Compiler.PrepareScript("const f = value => value; " + source)).AsNumber());
+    }
+
+    [Fact]
+    public void Lookahead_does_not_convert_long_BigInt_literals()
+    {
+        // Each nested level starts a new probe over the same literal.
+        static string Nested(string literal) => "type F=" + string.Concat(Enumerable.Repeat("({a:", 20)) + literal
+            + string.Concat(Enumerable.Repeat("})", 20)) + ";";
+        var shared = Allocated(() => Compiler.ParseScript("type F=" + new string('9', 20_000) + "n;"));
+        var nested = Allocated(() => Compiler.ParseScript(Nested(new string('9', 20_000) + "n")));
+        Assert.True(nested - shared < 100_000, $"Nested lookahead allocated {nested - shared} extra bytes");
+        Assert.Equal("99999999999999999999", new Engine().Evaluate(Compiler.PrepareScript(
+            "type T = X\n99999999999999999999n.toString()")).AsString());
     }
 
     [Theory]

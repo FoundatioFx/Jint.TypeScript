@@ -18,7 +18,7 @@ string[] cases = ["deep-types", "raised-type-limit", "deep-syntax", "raised-synt
     "many-abstract-methods", "many-abstract-accessors", "many-erased-computed-fields",
     "deep-type-binding-arrays", "deep-type-binding-objects", "deep-computed-type-keys", "deep-type-accessors",
     "raised-type-binding-depth", "raised-computed-type-depth", "many-type-accessors", "many-computed-type-members", "many-type-binding-members",
-    "wide-type-binding", "long-computed-type-key", "deep-type-binding-lookahead"];
+    "wide-type-binding", "long-computed-type-key", "deep-type-binding-lookahead", "nested-bigint-lookahead"];
 if (args.Length == 1)
 {
     Run(args[0]);
@@ -56,6 +56,11 @@ static void Run(string name)
         case "deep-type-binding-lookahead":
             Expect("TypeDepthLimit", () => new TypeScriptCompiler(new() {MaxTypeDepth=4096}).ParseScript(
                 "type F=("+new string('[',30000)+"value"));
+            break;
+        case "nested-bigint-lookahead":
+            // Every nested level looks ahead over the same literal. Converting it each time took minutes.
+            compiler.ParseScript("type F="+string.Concat(Enumerable.Repeat("({a:",20))
+                +new string('9',400000)+"n"+string.Concat(Enumerable.Repeat("})",20))+";");
             break;
         case "deep-type-binding-arrays":
         case "deep-type-binding-objects":

@@ -961,7 +961,7 @@ internal sealed partial class Tokenizer : ITokenizer
 
         if (_options._ecmaVersion >= EcmaVersion.ES11 && CharCodeAtPosition() == 'n')
         {
-            if (!overflow)
+            if (!overflow || DiscardBigIntValues)
             {
                 val = new BigInteger(intValue);
             }
@@ -1087,7 +1087,7 @@ internal sealed partial class Tokenizer : ITokenizer
 
         if (_options._ecmaVersion >= EcmaVersion.ES11 && nextCh == 'n')
         {
-            if (!overflow)
+            if (!overflow || DiscardBigIntValues)
             {
                 val = new BigInteger(intValue);
             }

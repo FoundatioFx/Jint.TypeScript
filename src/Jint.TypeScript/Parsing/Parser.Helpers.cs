@@ -386,6 +386,7 @@ internal partial class Parser
         AwaitForInit = ForInit | (1 << 0),
         ForNew = 1 << 2,
         Decorator = 1 << 3,
+        ConditionalConsequent = 1 << 4,
     }
 
     internal struct DestructuringErrors

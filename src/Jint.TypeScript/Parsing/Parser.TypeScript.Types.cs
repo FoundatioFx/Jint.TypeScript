@@ -46,7 +46,7 @@ internal sealed partial class Parser
         finally { _tokenCount = probe._tokenCount; }
     }
 
-    private void ParseTypeSignature(TokenType returnDelimiter, bool requireReturnType, bool allowConditional = true,
+    private void ParseTypeSignature(TokenType returnDelimiter, bool requireReturnType,
         TypeAccessorKind accessor = TypeAccessorKind.None)
     {
         if (accessor != TypeAccessorKind.None && IsTypeOperator("<"))
@@ -88,23 +88,22 @@ internal sealed partial class Parser
                 TypeScriptError("InvalidTypeAccessor", "A setter requires exactly one parameter and cannot have a return type");
             return;
         }
-        if (Eat(returnDelimiter)) ParseReturnType(allowConditional);
+        if (Eat(returnDelimiter)) ParseReturnType();
         else if (requireReturnType) TypeScriptError("ExpectedReturnType", "Expected a function return type");
     }
 
-    private string ReadTypeIdentifier()
+    private void ReadTypeIdentifier()
     {
         if (_tokenizer._type != TokenType.Name || _tokenizer._containsEscape)
             TypeScriptError("ExpectedTypeName", "Expected an unescaped identifier in type syntax");
-        var name = (string)_tokenizer._value.Value!;
         Next();
-        return name;
     }
 
-    private void ReadTypeParameterName()
+    // Names that a type declares or refers to, where reserved words are not allowed.
+    private void ReadTypeName()
     {
         if (_tokenizer._type == TokenType.Name && _isReservedWord(((string)_tokenizer._value.Value!).AsSpan(), _strict))
-            TypeScriptError("ReservedTypeName", "A reserved word cannot be a type parameter name");
+            TypeScriptError("ReservedTypeName", "A reserved word cannot be a type name");
         ReadTypeIdentifier();
     }
 
@@ -128,7 +127,7 @@ internal sealed partial class Parser
             }
             // A modifier makes async<const T>(x) unambiguously an arrow head.
             hasConstraintOrDefault |= modifiers != 0;
-            ReadTypeParameterName();
+            ReadTypeName();
             if (Eat(TokenType.Extends)) { hasConstraintOrDefault = true; ParseType(); }
             if (Eat(TokenType.Eq)) { hasConstraintOrDefault = true; ParseType(); }
             if (!Eat(TokenType.Comma)) break;
@@ -223,7 +222,7 @@ internal sealed partial class Parser
         }
         else EatContextual("readonly");
         Expect(TokenType.BracketLeft);
-        ReadTypeIdentifier();
+        ReadTypeName();
         Expect(TokenType.In);
         ParseType();
         if (EatContextual("as")) ParseType();
@@ -278,7 +277,7 @@ internal sealed partial class Parser
             var optional = false;
             if (labeled)
             {
-                ReadTypeIdentifier();
+                Next(ignoreEscapeSequenceInKeyword: true);
                 optional = Eat(TokenType.Question);
                 Expect(TokenType.Colon);
             }
@@ -294,7 +293,8 @@ internal sealed partial class Parser
 
     private bool IsTupleLabel()
     {
-        if (_tokenizer._type != TokenType.Name) return false;
+        // Any word can label an element, including reserved words such as `this`.
+        if (_tokenizer._containsEscape || (_tokenizer._type != TokenType.Name && _tokenizer._type.Keyword is null)) return false;
         var probe = StartLookahead();
         try
         {

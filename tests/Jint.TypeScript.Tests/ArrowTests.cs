@@ -45,6 +45,45 @@ public class ArrowTests
         Assert.Equal(expected, new Engine().Evaluate(Compiler.PrepareScript(source)).AsNumber());
 
     [Theory]
+    [InlineData("const f = c ? (v) : y => y;")]
+    [InlineData("false ? (o.x) : y => y * 2")]
+    [InlineData("const f = c ? (1) : x => x, g = c ? (a, b) : x => x;")]
+    [InlineData("const f = c ? async(1) : x => x;")]
+    [InlineData("const f = c ? x => ({a: x}) : x => ({b: x});")]
+    [InlineData("const f = desc ? a => (a + 1) : a => a - 1;")]
+    [InlineData("const f = a ? (x) : y ? (z) : w => 1;")]
+    [InlineData("f(a ? (b) : c => d, e)")]
+    [InlineData("const f = c ? (x) : y => /[:)]/.test(y);")]
+    [InlineData("const f = c ? (x) : y => y / 2 / 3;")]
+    [InlineData("const f = c ? (a + b) : (c + d), g = c ? (a) : [x + 1], h = c ? (a) : -b;")]
+    public void Conditional_alternatives_are_not_return_types(string source)
+    {
+        var options = new Acornima.AstToJsonOptions { IncludeRange = true, IncludeLineColumn = true };
+        Assert.Equal(Acornima.AstToJson.ToJson(new Acornima.Parser().ParseScript(source), options),
+            Acornima.AstToJson.ToJson(Compiler.ParseScript(source), options));
+    }
+
+    [Theory]
+    [InlineData("const f = true ? (x): number => x + 1 : 0; f(41)")]
+    [InlineData("const f = true ? (x): number => { return x ? x + 1 : 0; } : 0; f(41)")]
+    [InlineData("const f = true ? (x): RegExp => /[:)]/ : 3; f(1).test(':') ? 42 : 0")]
+    [InlineData("const f = true ? ((x): number => x + 1) : 0; f(41)")]
+    [InlineData("const f = true ? (x): (y: number) => number => y => x + y : 0; f(40)(2)")]
+    public void Conditional_consequents_keep_annotated_arrows(string source) =>
+        Assert.Equal(42, new Engine().Evaluate(Compiler.PrepareScript(source)).AsNumber());
+
+    [Fact]
+    public void Nested_conditional_alternatives_use_a_linear_token_budget()
+    {
+        static string Nested(string test) => "v = " + string.Concat(Enumerable.Repeat(test, 28)) + "[" + string.Join(',', Enumerable.Repeat("1", 5000))
+            + "]" + string.Concat(Enumerable.Repeat("})", 28));
+        const int baseline = 10_000 + 28 * 10;
+        new TypeScriptCompiler(new() { MaxTokenCount = baseline * 3 }).ParseScript(Nested("c ? (a) : ({k: "));
+        // Deep runtime literals must not be measured against the type nesting limit.
+        Compiler.ParseScript("v = c ? (a) : (" + new string('[', 80) + new string(']', 80) + ");");
+    }
+
+    [Theory]
     [InlineData("(x: number)")]
     [InlineData("async(x: number)")]
     [InlineData("const f = (x: number)\n=> x;")]

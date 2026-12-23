@@ -33,6 +33,40 @@ public class ErasureTests
     }
 
     [Theory]
+    [InlineData("let n = 0; try { throw 42; } catch (e: unknown) { n = e; } n;")]
+    [InlineData("let n = 0; try { throw 42; } catch (e: any) { n = e; } n;")]
+    [InlineData("let n = 0; try { throw {code: 42}; } catch ({code}: any) { n = code; } n;")]
+    [InlineData("let x!: number; x = 42; x;")]
+    [InlineData("let x!: number, y = 2; x = 40; x + y;")]
+    [InlineData("var x!: Array<number>; x = [42]; x[0];")]
+    [InlineData("type Equals<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false; 42;")]
+    [InlineData("type E = A extends () => B extends C ? 1 : 2 ? 3 : 4; 42;")]
+    [InlineData("type E = A extends new () => B extends C ? 1 : 2 ? 3 : 4; 42;")]
+    [InlineData("type R<T> = T extends (x: any) => infer R ? R : never; 42;")]
+    [InlineData("let v: Module.default = 42; v;")]
+    [InlineData("interface A extends Module.default<number> {} 42;")]
+    [InlineData("type T = [this: string, function?: number, void?]; 42;")]
+    public void Erases_everyday_annotations_and_conditional_return_types(string source) =>
+        Assert.Equal(42, new Engine().Evaluate(Compiler.PrepareScript(source)).AsNumber());
+
+    [Theory]
+    [InlineData("let x!; x = 1;", "ExpectedTypeAnnotation")]
+    [InlineData("let x!: number = 1;", "InvalidDefiniteVariable")]
+    [InlineData("for (let x!: T of xs) {}", "UnexpectedToken")]
+    [InlineData("type enum = 1;", "ReservedTypeName")]
+    [InlineData("interface enum {}", "ReservedTypeName")]
+    [InlineData("interface I extends enum {}", "ReservedTypeName")]
+    [InlineData("class C implements enum {}", "ReservedTypeName")]
+    [InlineData("type T = {[enum in K]: 1};", "ReservedTypeName")]
+    [InlineData("type T = (enum: number) => void;", "ReservedTypeName")]
+    public void Reports_specific_codes_for_invalid_annotations_and_names(string source, string code) =>
+        Assert.Equal(code, Assert.Throws<TypeScriptParseException>(() => Compiler.ParseScript(source)).Code);
+
+    [Fact]
+    public void Strict_reserved_words_cannot_name_module_types() =>
+        Assert.Equal("ReservedTypeName", Assert.Throws<TypeScriptParseException>(() => Compiler.ParseModule("type yield = 1;")).Code);
+
+    [Theory]
     [InlineData("type T = X extends U ? Y;")]
     [InlineData("type T = X extends U : Y;")]
     [InlineData("type T = X\nextends U ? Y : Z;")]

@@ -91,7 +91,7 @@ internal sealed partial class Parser
         try
         {
             Next();
-            ReadTypeIdentifier();
+            ReadTypeName();
             ParseTypeParameters(allowVariance: true, allowConst: isInterface);
             if (isInterface)
             {
@@ -111,19 +111,25 @@ internal sealed partial class Parser
         finally { _tokenizer.InType = wasInType; }
     }
 
+    // `let value!: T` promises an assignment that the type checker cannot see. Only a
+    // statement can declare it; loop headers assign or initialize their variables.
+    private void ParseVariableAnnotation(Node id, bool isFor)
+    {
+        var definite = !isFor && id is Identifier && !CanInsertSemicolon()
+            && _tokenizer._type == TokenType.PrefixOp && Equals(_tokenizer._value.Value, "!");
+        if (definite) Next();
+        if (!ParseTypeAnnotation() && definite)
+            TypeScriptError("ExpectedTypeAnnotation", "A definite variable requires a type annotation");
+        if (definite && _tokenizer._type == TokenType.Eq)
+            TypeScriptError("InvalidDefiniteVariable", "A definite variable cannot have an initializer");
+    }
+
     private void ParseInterfaceBase()
     {
-        ReadTypeIdentifier();
-        while (Eat(TokenType.Dot)) ReadTypeIdentifier();
+        ReadTypeName();
+        ParseQualifiedNameTail();
         if (!IsTypeOperator("<")) return;
-        Next();
-        ParseType();
-        while (Eat(TokenType.Comma))
-        {
-            if (IsTypeOperator(">")) break;
-            ParseType();
-        }
-        if (!IsTypeOperator(">")) TypeScriptError("ExpectedTypeClose", "Expected '>' after interface base type arguments");
+        ParseTypeArgumentList();
         Next();
     }
 
