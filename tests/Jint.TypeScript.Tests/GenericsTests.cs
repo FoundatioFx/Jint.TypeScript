@@ -206,6 +206,23 @@ public class GenericsTests
         Assert.Equal("DuplicateClassModifier", Assert.Throws<TypeScriptParseException>(() => Compiler.ParseScript(source)).Code);
 
     [Theory]
+    [InlineData("type out<T> = T; id<out<1>>(42);")]
+    [InlineData("type is<T> = T; id<is<1> | is<2>>(42);")]
+    [InlineData("type asserts<T> = T; id<Map<asserts<1>, asserts<2>>>(42);")]
+    [InlineData("type out<T> = T; id<(out: any) => out<1>>(42);")]
+    [InlineData("type is<T> = T; id<{ is: is<1> }>(42);")]
+    [InlineData("type is<T> = T; id<(x: any) => x is is<1>>(42);")]
+    [InlineData("id<(x: any) => x is <T>(y: T) => void>(42);")]
+    [InlineData("id<(x: any) => asserts x is string>(42);")]
+    [InlineData("id<abstract new <T>() => T>(42);")]
+    [InlineData("id<keyof\n{ a: 1 }>(42);")]
+    [InlineData("const a = 1, b = 5, c = 3, out = 9; [a < out - 1, b > (c)].length + 40;")]
+    [InlineData("const a = 1, b = 5, c = 3, infer = 9; [a < infer - 1, b > (c)].length + 40;")]
+    [InlineData("const a = 1, is = 9; (a < is << 2 > (0)) ? 42 : 0;")]
+    public void Contextual_type_words_can_be_names(string source) =>
+        Assert.Equal(42, new Engine().Evaluate(Compiler.PrepareScript("const id = x => x; " + source)).AsNumber());
+
+    [Theory]
     [InlineData("const f = x => x; const g = f<number> as any; g(42);")]
     [InlineData("const f = x => x; const g = f<number> satisfies Function; g(42);")]
     [InlineData("const C = class implements Shape { value = 42; }; new C().value;")]

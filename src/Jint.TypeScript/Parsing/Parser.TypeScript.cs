@@ -60,7 +60,7 @@ internal sealed partial class Parser
                 if (opensTypeParameters && type != TokenType.Name && type != TokenType.Const) break;
                 opensTypeParameters = !afterOperand && probe.IsTypeOperator("<");
                 // After a dot, words such as `infer` in `z.infer<T>` are ordinary names.
-                afterOperand = probe.IsTypeOperand() || (previous == TokenType.Dot && type == TokenType.Name);
+                afterOperand = probe.IsTypeOperand(afterOperand) || (previous == TokenType.Dot && type == TokenType.Name);
                 previous = type;
                 if (probe.IsTypeOperator("<"))
                     angles.Add((depth, probe._tokenizer._start));
@@ -156,12 +156,22 @@ internal sealed partial class Parser
             || type == TokenType.String || type == TokenType.BigInt || type == TokenType.ParenLeft);
     }
 
-    private bool IsTypeOperand()
+    private bool IsTypeOperand(bool afterOperand)
     {
         var type = _tokenizer._type;
-        if (type == TokenType.Name)
-            return _tokenizer._value.Value is not ("keyof" or "readonly" or "infer" or "unique" or "asserts" or "is" or "abstract" or "out");
-        return IsOperandEnd(type) || type == TokenType.Void;
+        if (type != TokenType.Name) return IsOperandEnd(type) || type == TokenType.Void;
+        switch (_tokenizer._value.Value)
+        {
+            // No type operator takes a negative literal, so there these are variables.
+            case "keyof" or "readonly" or "infer" or "unique":
+                return _tokenizer.CharCodeAt(_tokenizer.NextTokenPosition(out _, out _)) == '-';
+            // These are ordinary names, as in `out<T>`, unless another word follows on the line.
+            case "is" when afterOperand: return false;
+            case "is" or "asserts" or "abstract" or "out":
+                var next = _tokenizer.NextTokenPosition(out var line, out _);
+                return line != _tokenizer._currentLine || !Tokenizer.IsIdentifierStart(_tokenizer.CharCodeAt(next));
+            default: return true;
+        }
     }
 
     private static bool IsOperandEnd(TokenType type) =>
@@ -574,7 +584,7 @@ internal sealed partial class Parser
                     else if (type == TokenType.Colon) alternatives.Add(probe._tokenizer._start);
                     else if (type == TokenType.Semicolon || (type == TokenType.Comma && openAngles <= 0)) break;
                 }
-                afterOperand = probe.IsTypeOperand();
+                afterOperand = probe.IsTypeOperand(afterOperand);
             }
         }
         catch (ParseErrorException) { /* Let the expression parser report lexical errors in context. */ }
