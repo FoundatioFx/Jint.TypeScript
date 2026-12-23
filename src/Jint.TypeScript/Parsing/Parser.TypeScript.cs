@@ -539,6 +539,7 @@ internal sealed partial class Parser
         var depth = 0;
         var conditionals = 0;
         var afterOperand = false;
+        var afterDot = false;
         for (Next(); _tokenizer._type != TokenType.EOF; Next())
         {
             var type = _tokenizer._type;
@@ -547,6 +548,7 @@ internal sealed partial class Parser
                 if (type == TokenType.Assign) _tokenizer._position--;
                 _tokenizer.ReadRegExp();
                 afterOperand = true;
+                afterDot = false;
                 continue;
             }
             if (type == TokenType.ParenLeft || type == TokenType.BracketLeft || type == TokenType.BraceLeft || type == TokenType.DollarBraceLeft) depth++;
@@ -560,7 +562,10 @@ internal sealed partial class Parser
                 if (type == TokenType.Question) conditionals++;
                 else if (type == TokenType.Colon && conditionals-- == 0) return true;
             }
-            afterOperand = IsOperandEnd(type);
+            // A slash after `x++`, `x!` or `x.default` divides. On a new line, `++` and `!` are prefixes.
+            if (type == TokenType.IncDec || type == TokenType.PrefixOp) afterOperand &= !CanInsertSemicolon();
+            else afterOperand = IsOperandEnd(type) || (afterDot && type.Keyword is not null);
+            afterDot = type == TokenType.Dot || type == TokenType.QuestionDot;
         }
         return false;
     }

@@ -67,6 +67,12 @@ public class ArrowTests
     [InlineData("const f = true ? (x): number => x + 1 : 0; f(41)")]
     [InlineData("const f = true ? (x): number => { return x ? x + 1 : 0; } : 0; f(41)")]
     [InlineData("const f = true ? (x): RegExp => /[:)]/ : 3; f(1).test(':') ? 42 : 0")]
+    [InlineData("const f = true ? (x): number => x++ / 2 : null; f(84)")]
+    [InlineData("const f = true ? (x): number => x-- / 2 + 4 / 2 : null; f(80)")]
+    [InlineData("const f = true ? (x): number => x! / 2 : null; f(84)")]
+    [InlineData("const f = true ? (x): number => x.default / 2 : null; f({ default: 84 })")]
+    [InlineData("const f = true ? (x): boolean => !/[:)]/.test(x) : null; f('a') ? 42 : 0")]
+    [InlineData("const f = true ? (x): number => { let y = x\n++/[:)]/.lastIndex; return y; } : null; f(42)")]
     [InlineData("const f = true ? ((x): number => x + 1) : 0; f(41)")]
     [InlineData("const f = true ? (x): (y: number) => number => y => x + y : 0; f(40)(2)")]
     public void Conditional_consequents_keep_annotated_arrows(string source) =>
