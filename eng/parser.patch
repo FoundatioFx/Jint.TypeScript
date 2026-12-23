@@ -932,9 +932,18 @@ index e85c046..c7d37c9 100644
          value = FinishNode(valueStartMarker, value);
  
 diff --git a/Tokenizer.cs b/Tokenizer.cs
-index f78a614..319bb64 100644
+index f78a614..707e718 100644
 --- a/Tokenizer.cs
 +++ b/Tokenizer.cs
+@@ -25,7 +25,7 @@ internal sealed partial class Tokenizer : ITokenizer
+     internal readonly IExtension? _extension;
+     internal StackGuard.IRecursionDepthProvider? _recursionDepthProvider;
+     internal RegExpParser? _regExpParser;
+-    internal readonly bool _trackRegExpContext;
++    internal bool _trackRegExpContext;
+     private readonly bool _standaloneMode;
+ 
+     internal Tokenizer(TokenizerOptions options, IExtension? extension, bool standaloneMode = false)
 @@ -682,6 +682,8 @@ internal sealed partial class Tokenizer : ITokenizer
  
      private bool ReadToken_Lt_Gt(int ch)

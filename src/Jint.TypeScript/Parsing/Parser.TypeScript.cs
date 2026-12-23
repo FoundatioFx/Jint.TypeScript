@@ -538,35 +538,34 @@ internal sealed partial class Parser
     {
         var depth = 0;
         var conditionals = 0;
-        var afterOperand = false;
-        var afterDot = false;
-        for (Next(); _tokenizer._type != TokenType.EOF; Next())
+        // No parser drives this scan, so let the tokenizer tell a regex from a division,
+        // as it does when used on its own. The body starts inside an expression.
+        _tokenizer._trackRegExpContext = _tokenizer._expressionAllowed = true;
+        _tokenizer._contextStack.Push(TokenContext.ParensInExpression);
+        try
         {
-            var type = _tokenizer._type;
-            if (!afterOperand && (type == TokenType.Slash || (type == TokenType.Assign && Equals(_tokenizer._value.Value, "/="))))
+            var afterOperand = false;
+            for (Next(); _tokenizer._type != TokenType.EOF; Next())
             {
-                if (type == TokenType.Assign) _tokenizer._position--;
-                _tokenizer.ReadRegExp();
-                afterOperand = true;
-                afterDot = false;
-                continue;
+                var type = _tokenizer._type;
+                // `x!` and `x++` end an operand, but on a new line the operator is a prefix.
+                if (afterOperand && (type == TokenType.PrefixOp || type == TokenType.IncDec))
+                    _tokenizer._expressionAllowed = CanInsertSemicolon();
+                afterOperand = !_tokenizer._expressionAllowed;
+                if (type == TokenType.ParenLeft || type == TokenType.BracketLeft || type == TokenType.BraceLeft || type == TokenType.DollarBraceLeft) depth++;
+                else if (type == TokenType.ParenRight || type == TokenType.BracketRight || type == TokenType.BraceRight)
+                {
+                    if (--depth < 0) return false;
+                }
+                else if (depth == 0)
+                {
+                    if (type == TokenType.Comma || type == TokenType.Semicolon) return false;
+                    if (type == TokenType.Question) conditionals++;
+                    else if (type == TokenType.Colon && conditionals-- == 0) return true;
+                }
             }
-            if (type == TokenType.ParenLeft || type == TokenType.BracketLeft || type == TokenType.BraceLeft || type == TokenType.DollarBraceLeft) depth++;
-            else if (type == TokenType.ParenRight || type == TokenType.BracketRight || type == TokenType.BraceRight)
-            {
-                if (--depth < 0) return false;
-            }
-            else if (depth == 0)
-            {
-                if (type == TokenType.Comma || type == TokenType.Semicolon) return false;
-                if (type == TokenType.Question) conditionals++;
-                else if (type == TokenType.Colon && conditionals-- == 0) return true;
-            }
-            // A slash after `x++`, `x!` or `x.default` divides. On a new line, `++` and `!` are prefixes.
-            if (type == TokenType.IncDec || type == TokenType.PrefixOp) afterOperand &= !CanInsertSemicolon();
-            else afterOperand = IsOperandEnd(type) || (afterDot && type.Keyword is not null);
-            afterDot = type == TokenType.Dot || type == TokenType.QuestionDot;
+            return false;
         }
-        return false;
+        finally { _tokenizer._trackRegExpContext = false; }
     }
 }

@@ -25,7 +25,7 @@ internal sealed partial class Tokenizer : ITokenizer
     internal readonly IExtension? _extension;
     internal StackGuard.IRecursionDepthProvider? _recursionDepthProvider;
     internal RegExpParser? _regExpParser;
-    internal readonly bool _trackRegExpContext;
+    internal bool _trackRegExpContext;
     private readonly bool _standaloneMode;
 
     internal Tokenizer(TokenizerOptions options, IExtension? extension, bool standaloneMode = false)
