@@ -1,6 +1,6 @@
 # Validation of predicates, signatures and ambient erasure
 
-The latest [class-erasure batch](class-erasure-validation.md) records abstract classes/members, declare fields, abstract constructor types and current validation. The preceding [type-syntax batch](type-syntax-validation.md) covers conditional/infer and import types. Results below are the earlier signature batch; its unsupported-syntax and publication statements describe that snapshot.
+Later batches are recorded separately: [type members](type-member-validation.md), [diagnostics](diagnostics-validation.md) and [class erasure](class-erasure-validation.md) (abstract classes/members, declare fields and abstract constructor types). The preceding [type-syntax batch](type-syntax-validation.md) covers conditional/infer and import types. Results below are the earlier signature batch; its unsupported-syntax and publication statements describe that snapshot.
 
 This batch adds readonly arrays/tuples, `unique symbol`, value-based `typeof` queries, return predicates/assertion signatures, explicit `this` parameters, function/method/constructor overloads and selected ambient declarations. It uses Jint `5.0.0-preview-2007` and official Acornima `1.8.0`.
 

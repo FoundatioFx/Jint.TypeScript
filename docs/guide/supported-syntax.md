@@ -11,6 +11,8 @@ This is a bounded syntax/erasure implementation, not a type checker or a full va
 | Position/form | Examples |
 | --- | --- |
 | Variable and destructuring annotations | `let n: number = 1`, `const {x}: Result = value` |
+| Definite variable declarations | `let value!: number` |
+| Catch clause annotations | `catch (error: unknown)` |
 | Function/method parameters and returns | `function f(x: number = 1): number { return x; }` |
 | Explicit receiver parameters | `function f(this: Context, x: number) {}` |
 | Return predicates and assertions | `x is Shape`, `asserts x`, `asserts this is Ready` |
@@ -157,7 +159,9 @@ The scope still excludes:
 - erased private declarations;
 - escaped type names;
 - JSX/TSX;
-- decorators;
+- decorators and auto-accessors (`accessor value = 1`);
+- index signatures in classes;
+- `import x = ...`, `export =`, `export as namespace` and `declare global`;
 - enums, namespaces and constructor parameter properties;
 - general expressions in computed type keys;
 - initializers in type-signature patterns;

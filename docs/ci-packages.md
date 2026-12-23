@@ -1,24 +1,29 @@
 # CI packages
 
-The [Build workflow](../.github/workflows/build.yml) follows [Foundatio's shared workflow](https://github.com/FoundatioFx/Foundatio/blob/main/.github/workflows/build-workflow.yml): one `build` job with Checkout, Build Reason, Build Version, Build, Run Tests, Package, Publish CI Packages and Publish Release Packages steps. Additional steps validate our parser, fixtures, browser, published sample and packed consumer before publishing.
+The [Build workflow](../.github/workflows/build.yml) follows [Foundatio's shared workflow](https://github.com/FoundatioFx/Foundatio/blob/main/.github/workflows/build-workflow.yml): one `build` job with Checkout, Build Reason, Build Version, Build, Run Tests, Package and Publish CI Packages steps, followed by a separate `publish` job for releases. Additional steps validate our parser, fixtures, browser, published sample and packed consumer before publishing.
 
 ## Builds and publishing
 
 - Branch pushes, `v*` tag pushes, pull requests and manual runs execute the build.
 - The package is built once, installed into an isolated consumer and executed on native .NET 8 and .NET 10. The consumer also verifies dependencies, source metadata, XML documentation and license notices.
 - The `nuget-packages` artifact contains that verified package. It is retained for 14 days; test results are retained for 7 days.
-- Successful branch and tag builds publish the checked package to GitHub Packages and Foundatio Feedz. Pull requests, forks and Dependabot runs do not publish. Manual runs follow the selected branch or tag.
-- Version tags additionally publish to NuGet.org using `NUGET_KEY`. Both prerelease tags, such as `v0.1.0-preview.1`, and stable tags, such as `v0.1.0`, use the exact tagged version.
-- All validation steps must pass before either publish step runs. Publication reuses the checked package; reruns skip packages already published.
+- Successful branch and tag builds publish the checked package to GitHub Packages. Main, maintenance branches and tags also publish to Foundatio Feedz; other branches do not, because their versions sort above main's and `--prerelease` would install them. Pull requests, forks and Dependabot runs do not publish. Manual runs follow the selected branch or tag.
+- Pushed version tags additionally publish to NuGet.org through [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), so no NuGet.org key is stored. Both prerelease tags, such as `v0.1.0-preview.1`, and stable tags, such as `v0.1.0`, use the exact tagged version.
+- All validation steps must pass before anything is published. Publication reuses the checked package; reruns skip packages already published.
 - GitHub Packages uses `GITHUB_TOKEN` with `packages: write` on the build job. Feedz uses `FEEDZ_KEY`; secrets are passed only to their publishing steps.
 
-MinVer 7 uses the complete Git history, `v` tags, a `0.1` minimum version and the `preview.0` prefix. Main, master and version-maintenance branches such as `1.x` or `1.2` use the standard version; feature branches include a sanitized branch name, such as `0.1.0-preview.feature-imports.0.42`. The [version helper](../eng/build-version.mjs) handles branch names and ensures a tag build uses the triggering tag even if the commit has multiple version tags. `MINVERVERSIONOVERRIDE` keeps build and package versions consistent, and the version appears in the workflow summary. Repository metadata records the source commit, and the library embeds its debugging information.
+MinVer uses the complete Git history, `v` tags, a `0.1` minimum version and the `preview.0` prefix. Main, master and version-maintenance branches such as `1.x` or `1.2` use the standard version; feature branches include a sanitized branch name, such as `0.1.0-preview.feature-imports.0.42`. The [version helper](../eng/build-version.mjs) handles branch names and ensures a tag build uses the triggering tag even if the commit has multiple version tags. `MINVERVERSIONOVERRIDE` keeps build and package versions consistent, and the version appears in the workflow summary. Repository metadata records the source commit, and the library embeds its debugging information.
 
 ## One-time repository setup
 
 Make the Foundatio organization Actions secret named `FEEDZ_KEY` available to `FoundatioFx/Jint.TypeScript`, or configure a repository secret with that name. No new Feedz feed is required; this uses the same `foundatio/foundatio` feed as the other Foundatio libraries.
 
-Make the existing `NUGET_KEY` secret available as well, with permission to publish `Jint.TypeScript` on NuGet.org. Missing release credentials fail the release publish step with a clear error.
+Releases need two things on the NuGet.org side:
+
+- A trusted publishing policy with repository owner `FoundatioFx`, repository `Jint.TypeScript` and workflow file `build.yml`.
+- The `NUGET_USER` secret, holding the NuGet.org username (not email) that created the policy.
+
+Without them the `publish` job fails; the package is still on GitHub Packages and Feedz, and that job can be rerun by itself.
 
 If the Feedz secret is unavailable, the workflow reports that Feedz publishing was skipped. GitHub Packages and the downloadable artifact remain available.
 
@@ -59,4 +64,4 @@ git tag v0.1.0-preview.1 <commit>
 git push origin v0.1.0-preview.1
 ```
 
-Choose an unused version. A successful tagged build publishes the same package to GitHub Packages, Feedz and NuGet.org. The current Jint dependency is a preview, so use prerelease tags until the dependency and library are ready for a stable release. Consumers still need Jint's preview feed while that dependency is unavailable from NuGet.org.
+Choose an unused version. NuGet.org versions cannot be reused or fully deleted. A successful tagged build publishes the same package to GitHub Packages, Feedz and NuGet.org. The current Jint dependency is a preview, so use prerelease tags until the dependency and library are ready for a stable release. Consumers still need Jint's preview feed while that dependency is unavailable from NuGet.org.
