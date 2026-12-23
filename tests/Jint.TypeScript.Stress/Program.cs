@@ -19,7 +19,8 @@ string[] cases = ["deep-types", "raised-type-limit", "deep-syntax", "raised-synt
     "deep-type-binding-arrays", "deep-type-binding-objects", "deep-computed-type-keys", "deep-type-accessors",
     "raised-type-binding-depth", "raised-computed-type-depth", "many-type-accessors", "many-computed-type-members", "many-type-binding-members",
     "wide-type-binding", "long-computed-type-key", "deep-type-binding-lookahead", "nested-bigint-lookahead",
-    "nested-conditional-arrows", "nested-grouped-conditional-arrows", "deep-conditional-arrows", "many-conditional-arrows"];
+    "nested-conditional-arrows", "nested-grouped-conditional-arrows", "deep-conditional-arrows", "many-conditional-arrows",
+    "conditional-arrow-type-arguments"];
 if (args.Length == 1)
 {
     Run(args[0]);
@@ -185,6 +186,10 @@ static void Run(string name)
             break;
         case "many-conditional-arrows":
             compiler.ParseScript(string.Concat(Enumerable.Repeat("v=c?(a):T=>a;", 5000)) + string.Concat(Enumerable.Repeat("v=c?(a):T=>a:0;", 5000)));
+            break;
+        case "conditional-arrow-type-arguments":
+            foreach (var item in new[] { "a<b", "a<b<c>/2", "a<b<c>>/2" })
+                compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):T=>(", 40)) + "[" + string.Join(',', Enumerable.Repeat(item, 10000)) + "]" + string.Concat(Enumerable.Repeat("):0", 40)) + ";");
             break;
         case "deep-syntax":
         case "raised-syntax-limit":

@@ -55,6 +55,7 @@ internal sealed partial class Parser
             ParseTypeArgumentList();
             // Read the following token in expression mode, including shifts and regex boundaries.
             _tokenizer.InType = wasInType;
+            if (_tokenizer._trackRegExpContext) AllowDivisionAfterTypeArguments();
             Next();
         }
         finally { _tokenizer.InType = wasInType; }

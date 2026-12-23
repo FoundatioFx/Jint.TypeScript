@@ -51,6 +51,7 @@ internal sealed partial class Parser
         arrows.Add(new OpenArrow(position, Conditionals: 0, PendingColon.None));
         // Probes do not advance monotonically, so an earlier scan's candidates do not apply.
         _typeArgumentScanEnd = 0;
+        _divisionAfterTypeArguments = -1;
         // No parser drives this scan, so let the tokenizer tell a regex from a division,
         // as it does when used on its own. The body starts inside an expression.
         _tokenizer._trackRegExpContext = _tokenizer._expressionAllowed = true;
@@ -157,6 +158,17 @@ internal sealed partial class Parser
                 else if (type == TokenType.Ellipsis
                     || (type == TokenType.Colon && previous != TokenType.ParenRight && (previous == TokenType.Question || delimiter.Conditionals-- == 0)))
                     delimiter.HasTypedParameters = true;
+                // Type arguments are read as plain tokens here, but a slash after them still divides.
+                else if (followsOperand && IsExpressionTypeArgumentStart()) HasExpressionTypeArguments(maybeTypeParameters: false);
+                else if (_divisionAfterTypeArguments >= 0 && (type == TokenType.Relational || type == TokenType.BitShift)
+                    && _tokenizer.NextTokenPosition(out var line, out _) == _divisionAfterTypeArguments)
+                {
+                    // Below `let x: Foo<T>` without a semicolon, a regex can start the next statement.
+                    // This scan does not track declarations, so on a new line in braces only a slash
+                    // before a space divides.
+                    _tokenizer._expressionAllowed = delimiter.Type == TokenType.BraceLeft && line != _tokenizer._currentLine
+                        && !char.IsWhiteSpace((char)_tokenizer.CharCodeAt(_divisionAfterTypeArguments + 1));
+                }
             }
             else if (type == TokenType.Semicolon || (type == TokenType.Comma && !inHead)) break;
             else if (type == TokenType.Question) conditionals++;
@@ -355,6 +367,12 @@ internal sealed partial class Parser
         ParseRuntimeTypeArguments();
         afterOperand = true;
         return true;
+    }
+
+    // To the tokenizer the closing `>` is an operator, after which a slash starts a regex.
+    private void AllowDivisionAfterTypeArguments()
+    {
+        if (_tokenizer.CharCodeAt(_tokenizer.NextTokenPosition(out _, out _)) == '/') _tokenizer._expressionAllowed = false;
     }
 
     private static bool StartsStatement(TokenType type) =>

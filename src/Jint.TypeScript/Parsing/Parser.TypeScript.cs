@@ -11,6 +11,7 @@ internal sealed partial class Parser
     private int _tokenCount, _nodeCount, _typeDepth;
     private Parser? _lookahead;
     private int _typeArgumentScanEnd;
+    private int _divisionAfterTypeArguments = -1;
     private HashSet<int>? _expressionTypeCandidates;
     private List<(int Depth, int Index)>? _angleCandidates;
     private List<TokenType>? _lookaheadDelimiters;
@@ -82,6 +83,8 @@ internal sealed partial class Parser
                             && type != TokenType.PlusMinus
                             && (!type.StartsExpression || probe.CanInsertSemicolon() || probe.IsContextual("as") || probe.IsContextual("satisfies"))))
                     {
+                        // The scan stops at a slash, so there is never more than one to remember.
+                        if (type == TokenType.Slash) _divisionAfterTypeArguments = probe._tokenizer._start;
                         if (candidate.Index == _tokenizer._start) found = true;
                         else (_expressionTypeCandidates ??= new()).Add(candidate.Index);
                     }
