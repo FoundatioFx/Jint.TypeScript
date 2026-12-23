@@ -23,8 +23,6 @@ public sealed record TypeScriptOptions
     public bool StaticAnalysis { get; init; } = true;
     /// <summary>Enables Jint constant folding during preparation. Default: true.</summary>
     public bool FoldConstants { get; init; } = true;
-    /// <summary>Controls Jint's regular-expression compilation. Null (the default) uses Jint's preparation default.</summary>
-    public bool? CompileRegex { get; init; }
     /// <summary>Regular-expression matching timeout passed to Jint. Null (the default) uses Jint's default.</summary>
     public TimeSpan? RegexTimeout { get; init; }
 

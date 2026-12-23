@@ -48,6 +48,6 @@ Cancellation is cooperative, not a hard time limit within a single token or Jint
 
 Scripts follow Jint's usual script mode, with top-level return enabled and no implicit strict directive. Set `Strict = true`, use `"use strict"`, or parse a module for strict semantics.
 
-`StaticAnalysis`, `FoldConstants`, `CompileRegex` and `RegexTimeout` are configurable on `TypeScriptOptions`.
+`StaticAnalysis`, `FoldConstants` and `RegexTimeout` are configurable on `TypeScriptOptions`.
 
 No function source text or referenced-global collection is supplied through the AST preparation path; function `toString()` follows Jint's placeholder behavior.

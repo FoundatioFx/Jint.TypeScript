@@ -20,7 +20,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Jint" Version="5.0.0-preview.2640" />
+    <PackageReference Include="Jint" Version="5.0.0-preview.2726" />
     <PackageReference Include="Acornima" Version="1.9.4" />
     <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="all" />
   </ItemGroup>

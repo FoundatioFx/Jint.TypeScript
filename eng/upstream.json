@@ -1,5 +1,5 @@
 {
-  "reviewedOn": "2026-12-14",
+  "reviewedOn": "2026-12-23",
   "acornima": {
     "repository": "https://github.com/adams85/acornima",
     "commit": "1796747ae0cc095acd564c51c130796a3aeec896",
@@ -14,10 +14,10 @@
   },
   "jint": {
     "repository": "https://github.com/sebastienros/jint",
-    "reviewedHead": "79884a6208ea8351be9f80a35bf2d2cc5beb0edf",
-    "package": "5.0.0-preview.2640",
+    "reviewedHead": "7d9a26fe196f455b827688e28c1509ef4b032492",
+    "package": "5.0.0-preview.2726",
     "feed": "https://f.feedz.io/sebastienros/jint/nuget/index.json",
-    "packageCommit": "79884a6208ea8351be9f80a35bf2d2cc5beb0edf"
+    "packageCommit": "7d9a26fe196f455b827688e28c1509ef4b032492"
   },
   "references": {
     "typescript": "7.0.2",
