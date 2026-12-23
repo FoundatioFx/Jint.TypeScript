@@ -613,6 +613,15 @@ internal sealed partial class Parser
                     else if (type == TokenType.Colon && conditionals-- == 0) return true;
                     else if ((type == TokenType.Function || type == TokenType.Class) && previous != TokenType.Dot && previous != TokenType.QuestionDot)
                         inHead = true;
+                    else if (followsOperand && previous != TokenType.Dot && previous != TokenType.QuestionDot && IsAssertionOperator(minPrecedence: -1))
+                    {
+                        // A type can end in `>`, after which a slash still divides.
+                        _tokenizer._trackRegExpContext = false;
+                        ParseAssertionType();
+                        _tokenizer._trackRegExpContext = true;
+                        _tokenizer._expressionAllowed = _tokenizer._type.BeforeExpression;
+                        skippedTypes = afterOperand = true;
+                    }
                     else if (IsExpressionTypeArgumentStart())
                         skippedTypes = SkipTypeListInArrowBody(beforePrevious, previous, ref afterOperand, followsOperand, inHead, afterAsync);
                 }

@@ -32,6 +32,12 @@ internal sealed partial class Parser
 
     private void ParseAssertion(Expression expression)
     {
+        ParseAssertionType();
+        (_assertedExpressions ??= new()).Add(expression);
+    }
+
+    private void ParseAssertionType()
+    {
         var allowConst = IsContextual("as");
         var wasInType = _tokenizer.InType;
         _tokenizer.InType = true;
@@ -45,7 +51,6 @@ internal sealed partial class Parser
         // The type lexer splits >>, >>> and >=. Restore the complete JS operator
         // at the boundary before the expression precedence loop resumes.
         _tokenizer.RescanTypeBoundary();
-        (_assertedExpressions ??= new()).Add(expression);
     }
 
     private bool TryParseNonNull(Expression expression)
