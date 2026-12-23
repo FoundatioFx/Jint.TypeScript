@@ -70,9 +70,30 @@ public class ModuleLoaderTests
     }
 
     [Theory]
+    [InlineData("./lib%2Ets")]
+    [InlineData("./lib%2e%74s")]
+    [InlineData("./li%62.ts")]
+    public void Reads_the_extension_of_an_escaped_import(string specifier)
+    {
+        const string source = "globalThis.loads = (globalThis.loads ?? 0) + 1; export const n = 42;";
+        var main = $"import {{ n }} from '{specifier}'; import {{ n as same }} from './lib.ts'; export const answer = n === same ? n / globalThis.loads : 0;";
+        Assert.Equal(42d, Import(new TypeScriptModuleLoader(new Dictionary<string, string> { ["lib.ts"] = source, ["main.ts"] = main })));
+
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(directory.FullName, "lib.ts"), source);
+            File.WriteAllText(Path.Combine(directory.FullName, "main.ts"), main);
+            Assert.Equal(42d, Import(new TypeScriptModuleLoader(directory.FullName)));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Theory]
     [InlineData("./greet")]
     [InlineData("../lib/greet")]
     [InlineData("./greet.")]
+    [InlineData("./greet%2E")]
     [InlineData("./lib/")]
     public void Explains_the_missing_extension_of_a_file_import(string specifier)
     {

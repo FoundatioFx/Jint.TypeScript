@@ -84,7 +84,7 @@ public sealed class TypeScriptModuleLoader : IModuleLoader
         if ((isPath || specifier.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) && specifier.IndexOfAny(['?', '#']) >= 0)
             throw new NotSupportedException($"File imports cannot contain '?' or '#': '{specifier}'. Write %3F or %23 for a filename that contains them.");
         // Jint reports a path without an extension as a directory import.
-        if (isPath && Path.GetExtension(specifier[(specifier.LastIndexOf('/') + 1)..]) is ("" or ".")) throw UnsupportedExtension(specifier);
+        if (isPath && Path.GetExtension(Uri.UnescapeDataString(specifier[(specifier.LastIndexOf('/') + 1)..])) is ("" or ".")) throw UnsupportedExtension(specifier);
         var resolved = _resolver.Resolve(referencingModuleLocation, moduleRequest);
         if (resolved.Type == SpecifierType.Bare) return resolved;
         if (resolved.Uri is not { IsFile: true })
