@@ -1,5 +1,5 @@
 diff --git a/Parser.Expression.cs b/Parser.Expression.cs
-index 65cbf0b..ebf3db5 100644
+index 65cbf0b..be5bc35 100644
 --- a/Parser.Expression.cs
 +++ b/Parser.Expression.cs
 @@ -207,7 +207,7 @@ internal partial class Parser
@@ -292,7 +292,7 @@ index 65cbf0b..ebf3db5 100644
              elements.Add(element);
          }
  
-+        if (allowTypeAnnotations) typedParameters |= TryParseArrowReturnType(typedParameters, elements.AsReadOnlySpan(), ref destructuringErrors, context);
++        if (allowTypeAnnotations) typedParameters |= TryParseArrowReturnType(typedParameters, elements.AsReadOnlySpan(), ref destructuringErrors, context, isAsync: true);
 +        if (typedParameters && (_tokenizer._type != TokenType.Arrow || CanInsertSemicolon()))
 +            TypeScriptError("ExpectedArrow", "Typed parameters require an arrow function");
          return ParserNodeList.From(ref elements);

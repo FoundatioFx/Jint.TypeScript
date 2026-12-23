@@ -2062,7 +2062,7 @@ internal partial class Parser
             elements.Add(element);
         }
 
-        if (allowTypeAnnotations) typedParameters |= TryParseArrowReturnType(typedParameters, elements.AsReadOnlySpan(), ref destructuringErrors, context);
+        if (allowTypeAnnotations) typedParameters |= TryParseArrowReturnType(typedParameters, elements.AsReadOnlySpan(), ref destructuringErrors, context, isAsync: true);
         if (typedParameters && (_tokenizer._type != TokenType.Arrow || CanInsertSemicolon()))
             TypeScriptError("ExpectedArrow", "Typed parameters require an arrow function");
         return ParserNodeList.From(ref elements);

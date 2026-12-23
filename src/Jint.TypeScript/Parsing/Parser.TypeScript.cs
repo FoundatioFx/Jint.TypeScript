@@ -466,7 +466,7 @@ internal sealed partial class Parser
     }
 
     private bool TryParseArrowReturnType(bool hasTypedParameters, ReadOnlySpan<Expression?> parameters,
-        ref DestructuringErrors destructuringErrors, ExpressionContext context)
+        ref DestructuringErrors destructuringErrors, ExpressionContext context, bool isAsync = false)
     {
         if (_tokenizer._type != TokenType.Colon) return false;
         // Typed parameters already commit this construct to arrow grammar.
@@ -479,10 +479,10 @@ internal sealed partial class Parser
             foreach (var parameter in parameters)
                 if (!CanBeBinding(parameter)) return false;
         }
-        return IsArrowReturnType(inConsequent, requireColonAfterBody: inConsequent) && ParseTypeAnnotation(returnType: true);
+        return IsArrowReturnType(inConsequent, requireColonAfterBody: inConsequent, isAsync) && ParseTypeAnnotation(returnType: true);
     }
 
-    private bool IsArrowReturnType(bool inConsequent, bool requireColonAfterBody)
+    private bool IsArrowReturnType(bool inConsequent, bool requireColonAfterBody, bool isAsync = false)
     {
         if (inConsequent && !AlternativeCanBeReturnType()) return false;
 
@@ -490,6 +490,11 @@ internal sealed partial class Parser
         // Probe only the bounded type grammar on an independent tokenizer. No JS
         // AST or scope state is rolled back, and source-prefix scanning is avoided.
         var probe = StartLookahead();
+        if (requireColonAfterBody)
+        {
+            probe._awaitIsKeyword = isAsync || _inModule || CanAwait;
+            probe._yieldIsKeyword = _strict;
+        }
         bool isReturnType;
         try
         {

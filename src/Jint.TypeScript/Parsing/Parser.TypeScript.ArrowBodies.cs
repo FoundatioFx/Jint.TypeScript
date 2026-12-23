@@ -42,6 +42,8 @@ internal sealed partial class Parser
     // The first scan answers for every arrow at its own nesting level, and remembers where
     // delimiters that contain other arrows end. Later scans then never read a suffix again.
     private List<OpenArrow>? _openArrows;
+    // In a script, these can be variables unless an async function or a generator is involved.
+    private bool _awaitIsKeyword, _yieldIsKeyword;
     private List<OpenDelimiter>? _openDelimiters;
     private Dictionary<int, bool>? _colonAfterArrowBody;
     private Dictionary<int, ClosedDelimiter>? _closedDelimiters;
@@ -83,7 +85,7 @@ internal sealed partial class Parser
         var pending = PendingColon.None;
         // Describes the last closed delimiter; relevant only directly after it.
         bool closedBindings = false, closedTypedParameters = false, closedStartsExpression = false, closedFollowsAsync = false;
-        bool afterOperand = false, afterAsync = false, asyncStartsExpression = false, afterAwait = false, afterTypeParameters = false;
+        bool afterOperand = false, afterAsync = false, asyncStartsExpression = false, afterTypeParameters = false;
         TokenType beforePrevious, previous = TokenType.Arrow, type = previous;
         var tokenContext = _tokenizer.CurrentContext;
         for (NextInArrowBody(); _tokenizer._type != TokenType.EOF;)
@@ -98,7 +100,7 @@ internal sealed partial class Parser
             var startsExpression = previous == TokenType.Arrow || previous == TokenType.Question || previous == TokenType.Colon
                 || previous.IsAssignment || (afterAsync && asyncStartsExpression);
             // A statement on the next line ends the body without a semicolon.
-            if (delimiters.Count == 0 && followsOperand && !afterDot && !inHead && !afterAwait && StartsStatement(type) && CanInsertSemicolon()) break;
+            if (delimiters.Count == 0 && followsOperand && !afterDot && !inHead && StartsStatement(type) && CanInsertSemicolon()) break;
 
             if (delimiters.Count > 0 && delimiters[^1].Type == TokenType.BraceLeft) AdvanceDeclaration(ref AsSpan(delimiters)[^1].Declaration, previous, afterDot);
             var opensPattern = delimiters.Count > 0 && AdvanceBindings(ref AsSpan(delimiters)[^1]);
@@ -203,9 +205,17 @@ internal sealed partial class Parser
             afterTypeParameters = skippedTypeParameters;
             afterAsync = !skippedTypes && !afterDot && IsContextual("async");
             asyncStartsExpression = startsExpression;
-            afterAwait = !skippedTypes && !afterDot && IsContextual("await");
             tokenContext = _tokenizer.CurrentContext;
             if (skippedTypes) continue;
+            if (afterAsync) _awaitIsKeyword = true;
+            // A star that does not multiply starts a generator, as in `static *m() { }`.
+            else if (type == TokenType.Star && (!followsOperand || previous == TokenType.Name || previous == TokenType.BraceRight)) _yieldIsKeyword = true;
+            else if (!afterDot && ((_awaitIsKeyword && IsContextual("await")) || (_yieldIsKeyword && IsContextual("yield"))))
+            {
+                // The tokenizer takes these for names, but they are operators that precede an operand.
+                afterOperand = false;
+                if (IsBeforeSlash()) _tokenizer._expressionAllowed = true;
+            }
             if (delimiters.Count > 0 && delimiters[^1].Declaration >= DeclarationState.Target && IsBeforeSlash()) _tokenizer._expressionAllowed = true;
             NextInArrowBody();
         }
