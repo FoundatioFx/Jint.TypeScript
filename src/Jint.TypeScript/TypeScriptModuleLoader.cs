@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Acornima.Ast;
 using Jint.Runtime.Modules;
@@ -19,7 +20,7 @@ public sealed class TypeScriptModuleLoader : IModuleLoader
     private readonly TypeScriptModuleLoaderOptions _options;
     private readonly CancellationToken _cancellationToken;
     private readonly Dictionary<string, string>? _sources;
-    private readonly Dictionary<string, Prepared<Module>> _prepared = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Prepared<Module>> _prepared = new(StringComparer.Ordinal);
     private readonly object _gate = new();
     private int _totalSourceLength;
 
@@ -53,8 +54,7 @@ public sealed class TypeScriptModuleLoader : IModuleLoader
                 || name.Any(char.IsControl) || name.Split('/').Any(part => part is "" or "." or ".."))
                 throw new ArgumentException($"Invalid virtual filename '{name}'.", nameof(sources));
             CheckSourceLength(source.Length, name);
-            var key = VirtualRoot + string.Join('/', name.Split('/').Select(Uri.EscapeDataString));
-            _sources.Add(key, source);
+            _sources.Add(VirtualKey(name), source);
             _totalSourceLength += source.Length;
         }
     }
@@ -78,17 +78,44 @@ public sealed class TypeScriptModuleLoader : IModuleLoader
         _cancellationToken.ThrowIfCancellationRequested();
         if (moduleRequest.Attributes is { Length: > 0 })
             throw new NotSupportedException("TypeScript module loading does not support import attributes.");
+        var specifier = moduleRequest.Specifier;
+        var isPath = specifier.StartsWith('.') || specifier.StartsWith('/');
+        // Each distinct suffix would otherwise occupy another slot in the shared module cache.
+        if ((isPath || specifier.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) && specifier.IndexOfAny(['?', '#']) >= 0)
+            throw new NotSupportedException($"File imports cannot contain '?' or '#': '{specifier}'. Write %3F or %23 for a filename that contains them.");
+        // Jint reports a path without an extension as a directory import.
+        if (isPath && Path.GetExtension(Uri.UnescapeDataString(specifier[(specifier.LastIndexOf('/') + 1)..])) is ("" or ".")) throw UnsupportedExtension(specifier);
         var resolved = _resolver.Resolve(referencingModuleLocation, moduleRequest);
         if (resolved.Type == SpecifierType.Bare) return resolved;
         if (resolved.Uri is not { IsFile: true })
-            throw new NotSupportedException($"Use a relative file import with an explicit extension: '{moduleRequest.Specifier}'.");
+            throw new NotSupportedException($"Use a relative file import with an explicit extension: '{specifier}'.");
         var path = resolved.Uri.LocalPath;
         if (path.EndsWith(".d.ts", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".d.mts", StringComparison.OrdinalIgnoreCase))
-            throw new NotSupportedException($"'{moduleRequest.Specifier}' is a declaration file. Use 'import type' to erase its dependency.");
+            throw new NotSupportedException($"'{specifier}' is a declaration file. Use 'import type' to erase its dependency.");
         if (Path.GetExtension(path).ToLowerInvariant() is not (".ts" or ".mts" or ".js" or ".mjs"))
-            throw new NotSupportedException($"Unsupported module extension in '{moduleRequest.Specifier}'. Use .ts, .mts, .js or .mjs.");
-        return resolved;
+            throw UnsupportedExtension(specifier);
+        // URIs leave characters such as '@' and '(' unescaped, or keep them escaped when
+        // the import wrote them that way. Give both spellings the supplied file's identity.
+        // For a directory, repeated slashes and optional escapes also name the same file.
+        return resolved with { Key = _sources is null ? new Uri(Path.GetFullPath(path)).AbsoluteUri : CanonicalVirtualKey(resolved.Uri) };
     }
+
+    private static NotSupportedException UnsupportedExtension(string specifier) =>
+        new($"Unsupported module extension in '{specifier}'. Use .ts, .mts, .js or .mjs.");
+
+    private static string VirtualKey(string name) =>
+        VirtualRoot + string.Join('/', name.Split('/').Select(Uri.EscapeDataString));
+
+    private static string CanonicalVirtualKey(Uri uri)
+    {
+        var root = new Uri(VirtualRoot).AbsolutePath;
+        if (!uri.AbsolutePath.StartsWith(root, StringComparison.Ordinal)) return uri.AbsoluteUri;
+        // Unescape each segment by itself so an escaped slash stays inside its segment.
+        var name = uri.AbsolutePath[root.Length..].Split('/').Select(segment => Uri.EscapeDataString(Uri.UnescapeDataString(segment)));
+        return VirtualRoot + string.Join('/', name);
+    }
+
+    private static string VirtualName(string key) => Uri.UnescapeDataString(key[VirtualRoot.Length..]);
 
     /// <summary>Obtains cached prepared code and creates a new module record owned by the requesting engine.</summary>
     /// <param name="engine">Engine that will own the runtime module instance.</param>
@@ -104,7 +131,9 @@ public sealed class TypeScriptModuleLoader : IModuleLoader
         resolved = Resolve(null, new ModuleRequest(resolved.Key, resolved.ModuleRequest.Attributes));
         if (resolved.Uri is null)
             throw new NotSupportedException($"Module '{resolved.Key}' is not registered by the host. Use a relative file import with an explicit extension.");
-        Prepared<Module> prepared;
+        _cancellationToken.ThrowIfCancellationRequested();
+        // Cached modules must not wait for another module's cold read and preparation.
+        if (_prepared.TryGetValue(resolved.Key, out var prepared)) return ModuleFactory.BuildSourceTextModule(engine, prepared);
         lock (_gate)
         {
             _cancellationToken.ThrowIfCancellationRequested();
@@ -113,9 +142,9 @@ public sealed class TypeScriptModuleLoader : IModuleLoader
                 if (_prepared.Count >= _options.MaxModuleCount) throw Limit("Module count limit exceeded.");
                 var source = _sources is null ? ReadSource(resolved.Uri!.LocalPath)
                     : _sources.TryGetValue(resolved.Key, out var text) ? text
-                    : throw new FileNotFoundException($"Module '{resolved.ModuleRequest.Specifier}' was not found in the supplied files.", resolved.Key);
+                    : throw new FileNotFoundException($"Module '{VirtualName(resolved.Key)}' was not found in the supplied files.", resolved.Key);
                 prepared = _compiler.PrepareModule(source, resolved.Key, _cancellationToken);
-                _prepared.Add(resolved.Key, prepared);
+                _prepared[resolved.Key] = prepared;
                 if (_sources is null) _totalSourceLength += source.Length;
             }
         }

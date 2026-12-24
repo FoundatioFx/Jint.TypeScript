@@ -52,6 +52,27 @@ public class PlaygroundTests
         Assert.Equal(code, result.Diagnostic!.Code);
     }
 
+    [Theory]
+    [InlineData("return 'Ship🚀 it'.slice(0, 5);", "Ship\uFFFD")]
+    [InlineData("return '🚀 \\\\ud83d';", "🚀 \\ud83d")]
+    [InlineData("return '\\\\' + '🚀'[1];", "\\\uFFFD")]
+    public async Task Returns_results_that_the_response_can_serialize(string body, string expected)
+    {
+        var result = await new PlaygroundRunner().RunAsync(Request($"export function run() {{ {body} }}"));
+        Assert.True(result.Success, result.Diagnostic?.ToString());
+        Assert.Equal(expected, JsonDocument.Parse(JsonSerializer.Serialize(result)).RootElement.GetProperty("Result").GetString());
+    }
+
+    [Theory]
+    [InlineData(60, true)]
+    [InlineData(64, false)]
+    public async Task Reports_results_that_are_nested_too_deeply(int depth, bool success)
+    {
+        var result = await new PlaygroundRunner().RunAsync(Request($"export function run() {{ let v = []; for (let i = 1; i < {depth}; i++) v = [v]; return v; }}"));
+        Assert.Equal(success, result.Success);
+        JsonSerializer.Serialize(result);
+    }
+
     [Fact]
     public async Task Reports_dependency_syntax_and_runtime_locations_without_duplicate_messages()
     {

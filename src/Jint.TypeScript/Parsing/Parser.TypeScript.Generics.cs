@@ -52,16 +52,10 @@ internal sealed partial class Parser
         try
         {
             _tokenizer.RescanTypeBoundary();
-            Next();
-            ParseType();
-            while (Eat(TokenType.Comma))
-            {
-                if (IsTypeOperator(">")) break;
-                ParseType();
-            }
-            if (!IsTypeOperator(">")) TypeScriptError("ExpectedTypeClose", "Expected '>' after type arguments");
+            ParseTypeArgumentList();
             // Read the following token in expression mode, including shifts and regex boundaries.
             _tokenizer.InType = wasInType;
+            if (_tokenizer._trackRegExpContext) AllowDivisionAfterTypeArguments();
             Next();
         }
         finally { _tokenizer.InType = wasInType; }

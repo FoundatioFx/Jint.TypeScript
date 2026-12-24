@@ -13,7 +13,6 @@ export default defineConfig({
   title: 'Jint.TypeScript',
   description: 'TypeScript scripting for .NET applications, parsed natively in C# and run with Jint',
   base: '/',
-  ignoreDeadLinks: true,
   srcExclude: [...engineeringPages, 'audits/**'],
   vite: {
     plugins: [

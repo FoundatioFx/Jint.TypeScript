@@ -25,7 +25,7 @@ internal sealed partial class Tokenizer : ITokenizer
     internal readonly IExtension? _extension;
     internal StackGuard.IRecursionDepthProvider? _recursionDepthProvider;
     internal RegExpParser? _regExpParser;
-    internal readonly bool _trackRegExpContext;
+    internal bool _trackRegExpContext;
     private readonly bool _standaloneMode;
 
     internal Tokenizer(TokenizerOptions options, IExtension? extension, bool standaloneMode = false)
@@ -961,7 +961,7 @@ internal sealed partial class Tokenizer : ITokenizer
 
         if (_options._ecmaVersion >= EcmaVersion.ES11 && CharCodeAtPosition() == 'n')
         {
-            if (!overflow)
+            if (!overflow || DiscardBigIntValues)
             {
                 val = new BigInteger(intValue);
             }
@@ -1087,7 +1087,7 @@ internal sealed partial class Tokenizer : ITokenizer
 
         if (_options._ecmaVersion >= EcmaVersion.ES11 && nextCh == 'n')
         {
-            if (!overflow)
+            if (!overflow || DiscardBigIntValues)
             {
                 val = new BigInteger(intValue);
             }

@@ -54,6 +54,7 @@ Virtual filenames are case-sensitive relative paths using forward slashes, witho
 ## Resolution rules
 
 - File imports require explicit `.ts`, `.mts`, `.js` or `.mjs` extensions.
+- File imports cannot contain `?` or `#`. Write `%3F` or `%23` for a filename that contains them.
 - Bare names can reference host modules registered through `engine.Modules.Add`.
 - Package resolution, CommonJS, JSON modules and import attributes are not provided.
 - Declaration files are editor-only. Use whole `import type` declarations to remove their runtime dependency. Inline type specifiers retain their containing module's side effects. See [module erasure](./supported-syntax.md#modules).

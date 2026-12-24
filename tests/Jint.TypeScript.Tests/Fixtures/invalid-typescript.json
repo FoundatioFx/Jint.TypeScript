@@ -140868,6 +140868,26 @@
     {
       "name": "type-member-invalid-9549",
       "source": "} type I = { get [ Symbol . iterator ] ( ) : number ; set [ key ] ( value : number ) ; } ;"
+    },
+    {
+      "name": "ambiguity-invalid-0",
+      "source": "let value!;"
+    },
+    {
+      "name": "ambiguity-invalid-1",
+      "source": "let value!: number = 1;"
+    },
+    {
+      "name": "ambiguity-invalid-2",
+      "source": "try {} catch (e:) {}"
+    },
+    {
+      "name": "ambiguity-invalid-3",
+      "source": "try {} catch (e?: unknown) {}"
+    },
+    {
+      "name": "ambiguity-invalid-4",
+      "source": "type T = [a: ];"
     }
   ]
 }

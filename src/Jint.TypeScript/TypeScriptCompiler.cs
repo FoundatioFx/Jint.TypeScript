@@ -32,7 +32,6 @@ public sealed class TypeScriptCompiler
             ParsingOptions = new()
             {
                 AllowReturnOutsideFunction = _options.AllowReturnOutsideFunction,
-                CompileRegex = _options.CompileRegex,
                 RegexTimeout = _options.RegexTimeout,
                 MaxSourceLength = _options.MaxSourceLength,
                 MaxNodeCount = _options.MaxNodeCount
@@ -44,7 +43,6 @@ public sealed class TypeScriptCompiler
             FoldConstants = _options.FoldConstants,
             ParsingOptions = new()
             {
-                CompileRegex = _options.CompileRegex,
                 RegexTimeout = _options.RegexTimeout,
                 MaxSourceLength = _options.MaxSourceLength,
                 MaxNodeCount = _options.MaxNodeCount

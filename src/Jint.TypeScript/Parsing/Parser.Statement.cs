@@ -923,6 +923,7 @@ internal partial class Parser
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseCatchClauseParam = function`
 
         var param = ParseBindingAtom();
+        ParseTypeAnnotation();
 
         ScopeFlags scopeFlags;
         BindingType bindingType;
@@ -1219,7 +1220,7 @@ internal partial class Parser
         {
             var declStartMarker = StartNode();
 
-            var id = ParseVarId(kind);
+            var id = ParseVarId(kind, isFor);
 
             Expression? init;
             if (Eat(TokenType.Eq))
@@ -1262,7 +1263,7 @@ internal partial class Parser
         return new VariableDeclarationParts(kind, ParserNodeList.From(ref declarations));
     }
 
-    private Node ParseVarId(VariableDeclarationKind kind)
+    private Node ParseVarId(VariableDeclarationKind kind, bool isFor)
     {
         // https://github.com/acornjs/acorn/blob/8.15.0/acorn/src/statement.js > `pp.parseVarId = function`
 
@@ -1270,7 +1271,7 @@ internal partial class Parser
             ? ParseIdentifier()
             : ParseBindingAtom();
 
-        ParseTypeAnnotation();
+        ParseVariableAnnotation(id, isFor);
         CheckLValPattern(id, kind == VariableDeclarationKind.Var ? BindingType.Var : BindingType.Lexical);
         return id;
     }
@@ -1477,7 +1478,7 @@ internal partial class Parser
                 keyName = keyword;
                 goto ParseElementName;
             }
-            if ((modifiers & (ClassModifierReadonly | 16)) != 0)
+            if ((modifiers & (ClassModifierReadonly | ClassModifierOverride)) != 0)
                 TypeScriptError("InvalidModifierOrder", "Static must precede readonly and override");
         }
 
@@ -1758,7 +1759,7 @@ internal partial class Parser
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/statement.js > `pp.parseClassId = function`
 
         Identifier? id;
-        if (_tokenizer._type == TokenType.Name)
+        if (_tokenizer._type == TokenType.Name && !IsUnnamedClassImplements())
         {
             id = ParseIdentifier();
             if ((flags & FunctionOrClassFlags.Statement) != 0)

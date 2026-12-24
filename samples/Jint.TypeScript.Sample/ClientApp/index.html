@@ -13,22 +13,22 @@
             <a class="brand" href="/" aria-label="Jint TypeScript playground"><span class="brand-mark">TS</span><strong>Jint<span>.TypeScript</span></strong><span class="badge">PLAYGROUND</span></a>
             <a class="source-link" href="https://github.com/FoundatioFx/Jint.TypeScript" target="_blank" rel="noreferrer">GitHub ↗</a>
         </header>
-        <section class="toolbar" aria-label="Playground controls">
+        <section class="toolbar" aria-label="Playground controls" inert>
             <label class="select-label">Example <select id="examples" aria-label="Example"></select></label>
             <button id="reset" title="Reset this example">Reset</button>
             <span id="description"></span>
             <button id="run" class="primary" disabled>▶ Run <kbd>Ctrl ↵</kbd></button>
         </section>
         <main class="workspace">
-            <section class="code-pane" aria-label="Script files">
-                <div class="file-bar"><div id="file-tabs" role="tablist" aria-label="Files"></div><button id="add-file" class="icon-button" aria-label="Add file" title="Add file">＋</button></div>
+            <section class="code-pane" aria-label="Script files" inert>
+                <div class="file-bar"><div id="file-tabs" role="tablist" aria-label="Files"></div><button id="add-file" class="icon-button" aria-label="Add file" title="Add file">+</button></div>
                 <div class="editor-tools"><span id="active-file"></span><span id="file-language"></span><span class="spacer"></span><button id="undo-conversion" hidden title="Undo the last conversion before making another edit">Undo conversion</button><button id="convert-file" hidden>Convert to TypeScript</button><button id="rename-file">Rename</button><button id="delete-file">Delete</button><button id="format-file">Format</button></div>
                 <div id="conversion-status" role="alert" hidden></div>
                 <div id="editor" aria-label="TypeScript editor"></div>
-                <footer class="editor-status"><span id="cursor">Ln 1, Col 1</span><span id="save-state">Saved locally</span><span class="spacer"></span><span id="language-status">Starting TypeScript…</span></footer>
+                <footer class="editor-status"><span id="cursor">Ln 1, Col 1</span><span id="save-state">Saved locally</span><span class="spacer"></span><span id="focus-hint"></span><span id="language-status">Starting TypeScript…</span></footer>
             </section>
             <aside class="output-pane" aria-label="Execution">
-                <div class="output-heading"><strong>Execution</strong><span id="run-status" role="status">Ready</span></div>
+                <div class="output-heading"><strong>Execution</strong><span id="run-status" role="status">Loading…</span></div>
                 <div class="entry-row"><label for="entry">Entry file</label><select id="entry"></select></div>
                 <p class="entry-hint">Exports <code>run(input)</code>. Relative imports resolve from your files.</p>
                 <div class="output-tabs" role="tablist" aria-label="Execution panels">

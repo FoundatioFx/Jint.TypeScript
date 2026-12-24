@@ -12,6 +12,7 @@ import { signatureCases } from './signature-cases.mjs';
 import { typeSyntaxCases } from './type-syntax-cases.mjs';
 import { classErasureCases } from './class-erasure-cases.mjs';
 import { typeMemberCases } from './type-member-cases.mjs';
+import { ambiguityCases } from './ambiguity-cases.mjs';
 
 const packageVersion = name => JSON.parse(readFileSync(fileURLToPath(new URL(`./node_modules/${name}/package.json`, import.meta.url)), 'utf8')).version;
 const babelVersion = packageVersion('@babel/parser');
@@ -74,6 +75,9 @@ hardening.invalid.push(...classErasure.invalid);
 const typeMembers = typeMemberCases(parse);
 cases.push(...typeMembers.cases);
 hardening.invalid.push(...typeMembers.invalid);
+const ambiguity = ambiguityCases(parse);
+cases.push(...ambiguity.cases);
+hardening.invalid.push(...ambiguity.invalid);
 try {
   mkdirSync(join(temporary, 'input'));
   for (const test of cases) {

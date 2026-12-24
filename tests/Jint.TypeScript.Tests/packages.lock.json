@@ -45,10 +45,10 @@
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview.2640",
-        "contentHash": "CHLCddOta9wR41Ssp8HFpHkqLjrGVaWCpFMakA/SvIIAld2DlC76hSHzpXFf0lWSftYyu5vzPXYdzmm9sjG65w==",
+        "resolved": "5.0.0-preview.2726",
+        "contentHash": "BPcQ+rTr6vEu8k2JVm44e1AFFvYUuTKkd5dXkWRSc0vD+uH2CsHIGpQfum6VabIOg26Kp5HIjCL4ZsX87e3ixA==",
         "dependencies": {
-          "Acornima": "1.9.2"
+          "Acornima": "1.9.4"
         }
       },
       "Microsoft.CodeCoverage": {
@@ -113,7 +113,7 @@
         "type": "Project",
         "dependencies": {
           "Acornima": "[1.9.4, )",
-          "Jint": "[5.0.0-preview.2640, )"
+          "Jint": "[5.0.0-preview.2726, )"
         }
       },
       "jint.typescript.sample": {
@@ -167,10 +167,10 @@
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview.2640",
-        "contentHash": "CHLCddOta9wR41Ssp8HFpHkqLjrGVaWCpFMakA/SvIIAld2DlC76hSHzpXFf0lWSftYyu5vzPXYdzmm9sjG65w==",
+        "resolved": "5.0.0-preview.2726",
+        "contentHash": "BPcQ+rTr6vEu8k2JVm44e1AFFvYUuTKkd5dXkWRSc0vD+uH2CsHIGpQfum6VabIOg26Kp5HIjCL4ZsX87e3ixA==",
         "dependencies": {
-          "Acornima": "1.9.2"
+          "Acornima": "1.9.4"
         }
       },
       "Microsoft.CodeCoverage": {
@@ -235,7 +235,7 @@
         "type": "Project",
         "dependencies": {
           "Acornima": "[1.9.4, )",
-          "Jint": "[5.0.0-preview.2640, )"
+          "Jint": "[5.0.0-preview.2726, )"
         }
       },
       "jint.typescript.sample": {

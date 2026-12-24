@@ -16,6 +16,7 @@ a:hover { color: #e6eeee; }
 .brand-mark { font-size: 15px; letter-spacing: -.8px; color: #151b1a; background: #70d5b4; border-radius: 6px; width: 34px; height: 34px; display: grid; place-items: center; font-weight: 800; }
 .badge { font-size: 9px; letter-spacing: 1.4px; color: #a1aaBA; border: 1px solid #414650; border-radius: 4px; padding: 3px 6px; margin-left: 7px; }
 .source-link { font-size: 12px; color: #a1a9b9; }
+.toolbar select, .toolbar button { height: 37px; }
 .toolbar { min-height: 69px; display: flex; align-items: center; gap: 13px; padding: 12px 25px; border-bottom: 1px solid #30333c; }
 .select-label { display: flex; align-items: center; gap: 10px; color: #a5adbc; font-size: 12px; }
 .select-label select { min-width: 185px; font-size: 13px; }
@@ -30,11 +31,13 @@ kbd { font: 10px ui-monospace, monospace; opacity: .65; }
 #file-tabs { display: flex; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
 .file-tab { position: relative; white-space: nowrap; background: transparent; border: 0; border-right: 1px solid #30333c; border-radius: 0; padding: 12px 17px; color: #929aaa; font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
 .file-tab[aria-selected=true] { background: #1e2026; color: #edf0f5; box-shadow: inset 0 2px #70d5b4; }
+.file-tab:focus-visible { outline-offset: -2px; }
 .file-tab .file-icon { color: #7aa9df; font-size: 10px; margin-right: 8px; }
 .dirty { color: #b1b9c9; margin-left: 4px; }
 .icon-button { margin: 8px; padding: 0 9px; background: transparent; font-size: 21px; }
-.editor-tools { height: 36px; padding: 0 15px 0 22px; display: flex; align-items: center; gap: 8px; color: #8c94a4; font-size: 11px; }
-.editor-tools button { font-size: 11px; border: 0; background: transparent; padding: 3px 6px; color: #a3abba; }
+.editor-tools { min-height: 36px; padding: 4px 15px 4px 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #8c94a4; font-size: 11px; }
+.editor-tools button { min-height: 24px; font-size: 11px; border: 0; background: transparent; padding: 3px 6px; color: #a3abba; white-space: nowrap; }
+#active-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #file-language { color: #70d5b4; white-space: nowrap; }
 #convert-file { color: #70d5b4; }
 #conversion-status { padding: 0 16px; max-height: 160px; overflow: auto; }
@@ -54,6 +57,7 @@ kbd { font: 10px ui-monospace, monospace; opacity: .65; }
 code { font: .96em ui-monospace, monospace; color: #bbc5d5; }
 .output-tabs { display: flex; padding: 0 14px; border-bottom: 1px solid #333640; gap: 12px; }
 .output-tabs button { padding: 10px 6px; border: 0; border-radius: 0; background: transparent; font-size: 12px; color: #939daf; }
+.editor-tools button:hover, .output-tabs button:hover { color: #edf0f5; }
 .output-tabs button[aria-selected=true] { color: #ebedf2; box-shadow: inset 0 -2px #70d5b4; }
 #problem-count { padding: 1px 5px; border-radius: 4px; background: #30353f; margin-left: 4px; font-size: 10px; }
 .panel { padding: 20px; overflow: auto; flex: 1; }
@@ -75,15 +79,16 @@ h3 { color: #939daf; font-size: 10px; font-weight: 500; letter-spacing: 1.1px; m
 #runtime-error pre { color: #b99ea5; font-size: 10px; margin-top: 15px; }
 dialog { color: #d5d9e2; background: #22252d; border: 1px solid #464d5b; border-radius: 9px; padding: 24px; width: 410px; max-width: calc(100vw - 32px); }
 dialog::backdrop { background: #0009; }
-dialog h2 { font-size: 18px; margin: 0 0 20px; }
+dialog h2 { font-size: 18px; margin: 0 0 20px; overflow-wrap: anywhere; }
 dialog label { display: block; margin-bottom: 8px; color: #a5afbf; font-size: 12px; }
 dialog input { width: 100%; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
 .dialog-hint { color: #8e9aac; font-size: 11px; }
 #file-error { color: #e5a7a7; font-size: 12px; }
+#toast.success { background: #243530; border-color: #417a69; color: #c3dfd5; }
 #toast { position: fixed; bottom: 42px; left: 24px; max-width: min(500px, 90vw); padding: 12px 18px; background: #393039; border: 1px solid #77545b; border-radius: 6px; color: #efd4d4; box-shadow: 0 8px 25px #0005; z-index: 100; }
 @media (max-width: 1000px) { #description { display: none; } .toolbar #run { margin-left: auto; } .workspace { grid-template-columns: minmax(0, 1fr) 310px; } .badge { display: none; } }
-@media (max-width: 720px) { .header { padding: 0 15px; height: 58px; } .toolbar { padding: 10px 12px; gap: 8px; } .select-label { font-size: 0; gap: 0; } .select-label select { min-width: 135px; max-width: 160px; } #run { min-width: 78px; } kbd { display: none; } .workspace { display: flex; flex-direction: column; height: auto; } .code-pane { height: 65dvh; min-height: 420px; } .output-pane { min-height: 460px; border-left: 0; border-top: 1px solid #3a3e48; } #editor { min-height: 250px; } .panel { min-height: 250px; } #save-state { display: none; } }
+@media (max-width: 720px) { .header { padding: 0 15px; height: 58px; } .toolbar { padding: 10px 12px; gap: 8px; } .select-label { font-size: 0; gap: 0; } .select-label { flex: 1; min-width: 0; } .select-label select { width: 100%; min-width: 0; } #run { min-width: 78px; } kbd { display: none; } .workspace { display: flex; flex-direction: column; height: auto; } .code-pane { height: 65dvh; min-height: 420px; } .output-pane { min-height: 460px; border-left: 0; border-top: 1px solid #3a3e48; } #editor { min-height: 250px; } .panel { min-height: 250px; } #save-state, #focus-hint { display: none; } }
 #runtime-status { display: block; margin-bottom: 6px; color: #9aa3b3; }
 #runtime-status:empty { display: none; }
 #runtime-status.loading { color: #e2c46d; }

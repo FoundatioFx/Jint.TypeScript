@@ -40,7 +40,7 @@ internal sealed partial class Parser
         // Babel accepts an optional constructor, but tsc rejects its syntax.
         if (optional && !isStatic && constructorName)
             TypeScriptError("InvalidOptionalConstructor", "A constructor cannot be optional");
-        if ((modifiers & 16) != 0 && (!constructorAllowsSuper || (!isStatic && constructorName)))
+        if ((modifiers & ClassModifierOverride) != 0 && (!constructorAllowsSuper || (!isStatic && constructorName)))
             TypeScriptError("InvalidOverride", "Override requires a non-constructor member of a derived class");
         if ((modifiers & ~ClassModifierReadonly) != 0 && privateName)
             TypeScriptError("InvalidPrivateModifier", "Private identifiers cannot have accessibility, override, abstract or declare modifiers");
@@ -128,7 +128,9 @@ internal sealed partial class Parser
             TypeScriptError("InvalidDefiniteField", "A definite field cannot have an initializer");
     }
 
+    private const int ClassModifierAccessibility = 1 | 2 | 4;
     private const int ClassModifierReadonly = 8;
+    private const int ClassModifierOverride = 16;
     private const int ClassModifierAbstract = 32;
     private const int ClassModifierDeclare = 64;
 
@@ -139,7 +141,7 @@ internal sealed partial class Parser
             var flag = _tokenizer._value.Value switch
             {
                 "public" => 1, "protected" => 2, "private" => 4,
-                "readonly" => ClassModifierReadonly, "override" => 16,
+                "readonly" => ClassModifierReadonly, "override" => ClassModifierOverride,
                 "abstract" => ClassModifierAbstract, "declare" => ClassModifierDeclare, _ => 0
             };
             if (flag == 0) break;
@@ -153,13 +155,14 @@ internal sealed partial class Parser
             }
             finally { _tokenCount = probe._tokenCount; }
             if (!isModifier) break;
-            if ((flag <= 4 && (afterStatic || (modifiers & ~(ClassModifierAbstract | ClassModifierDeclare)) != 0))
-                || (flag == 16 && (modifiers & ClassModifierReadonly) != 0)
-                || (flag == ClassModifierAbstract && (modifiers & 16) != 0))
-                TypeScriptError("InvalidModifierOrder", "Invalid ordering of accessibility, static, abstract, override or readonly modifiers");
-            if ((modifiers & flag) != 0 || (flag <= 4 && (modifiers & 7) != 0))
+            var accessibility = (flag & ClassModifierAccessibility) != 0;
+            if ((modifiers & flag) != 0 || (accessibility && (modifiers & ClassModifierAccessibility) != 0))
                 TypeScriptError("DuplicateClassModifier", "Duplicate or conflicting class modifiers");
-            if ((flag == ClassModifierDeclare && (modifiers & 16) != 0) || (flag == 16 && (modifiers & ClassModifierDeclare) != 0))
+            if ((accessibility && (afterStatic || (modifiers & ~(ClassModifierAbstract | ClassModifierDeclare)) != 0))
+                || (flag == ClassModifierOverride && (modifiers & ClassModifierReadonly) != 0)
+                || (flag == ClassModifierAbstract && (modifiers & ClassModifierOverride) != 0))
+                TypeScriptError("InvalidModifierOrder", "Invalid ordering of accessibility, static, abstract, override or readonly modifiers");
+            if ((flag == ClassModifierDeclare && (modifiers & ClassModifierOverride) != 0) || (flag == ClassModifierOverride && (modifiers & ClassModifierDeclare) != 0))
                 TypeScriptError("InvalidDeclareOverride", "Declare and override cannot be combined");
             modifiers |= flag;
             Next();
@@ -167,13 +170,27 @@ internal sealed partial class Parser
         return modifiers;
     }
 
+    // `class implements Shape {}` has no name, but `class implements {}` is named.
+    private bool IsUnnamedClassImplements()
+    {
+        if (!IsContextual("implements")) return false;
+        var probe = StartLookahead();
+        try
+        {
+            probe.Next();
+            probe.Next();
+            return probe._tokenizer._type == TokenType.Name || probe._tokenizer._type.Keyword is not null;
+        }
+        finally { _tokenCount = probe._tokenCount; }
+    }
+
     private void ParseClassImplements()
     {
         if (!EatContextual("implements")) return;
         do
         {
-            ReadTypeIdentifier();
-            while (Eat(TokenType.Dot)) ReadTypeIdentifier();
+            ReadTypeName();
+            ParseQualifiedNameTail();
             if (IsTypeOperator("<")) ParseRuntimeTypeArguments();
         } while (Eat(TokenType.Comma));
     }

@@ -91,6 +91,11 @@ function checkJsDoc(source) {
                 if (name === 'template' && signature && !ts.getJSDocReturnType(signature)
                     && !signature.parameters.some(parameter => ts.getJSDocType(parameter)))
                     fail('Add parameter or return types for this JSDoc template before converting.', tag, source);
+                if (name === 'template' && tag.constraint)
+                    fail('Constrained JSDoc templates are not supported by this converter. Convert the constraint manually.', tag, source);
+                if (signature && !typedef && ts.isJSDocParameterTag(tag) && tag.typeExpression
+                    && !signature.parameters.some(parameter => ts.getJSDocParameterTags(parameter).includes(tag)))
+                    fail(`JSDoc @${name} does not match a parameter of this function.`, tag, source);
                 if (ts.isJSDocTypeTag(tag) && !(ts.isVariableStatement(node) || ts.isPropertyDeclaration(node)))
                     fail('JSDoc casts and expression types are not supported by this converter.', tag, source);
                 if (ts.isJSDocTypeTag(tag) && ts.isVariableStatement(node) && node.declarationList.declarations.length !== 1)

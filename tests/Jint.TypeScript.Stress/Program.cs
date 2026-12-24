@@ -18,7 +18,9 @@ string[] cases = ["deep-types", "raised-type-limit", "deep-syntax", "raised-synt
     "many-abstract-methods", "many-abstract-accessors", "many-erased-computed-fields",
     "deep-type-binding-arrays", "deep-type-binding-objects", "deep-computed-type-keys", "deep-type-accessors",
     "raised-type-binding-depth", "raised-computed-type-depth", "many-type-accessors", "many-computed-type-members", "many-type-binding-members",
-    "wide-type-binding", "long-computed-type-key", "deep-type-binding-lookahead"];
+    "wide-type-binding", "long-computed-type-key", "deep-type-binding-lookahead", "nested-bigint-lookahead",
+    "nested-conditional-arrows", "nested-grouped-conditional-arrows", "deep-conditional-arrows", "many-conditional-arrows",
+    "conditional-arrow-type-arguments"];
 if (args.Length == 1)
 {
     Run(args[0]);
@@ -56,6 +58,11 @@ static void Run(string name)
         case "deep-type-binding-lookahead":
             Expect("TypeDepthLimit", () => new TypeScriptCompiler(new() {MaxTypeDepth=4096}).ParseScript(
                 "type F=("+new string('[',30000)+"value"));
+            break;
+        case "nested-bigint-lookahead":
+            // Every nested level looks ahead over the same literal. Converting it each time took minutes.
+            compiler.ParseScript("type F="+string.Concat(Enumerable.Repeat("({a:",20))
+                +new string('9',400000)+"n"+string.Concat(Enumerable.Repeat("})",20))+";");
             break;
         case "deep-type-binding-arrays":
         case "deep-type-binding-objects":
@@ -166,6 +173,23 @@ static void Run(string name)
             break;
         case "many-ambient":
             compiler.ParseScript(string.Concat(Enumerable.Repeat("declare const x: number;", 30000)));
+            break;
+        case "nested-conditional-arrows":
+            compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):x=>", 60)) + "[" + string.Join(',', Enumerable.Repeat("1", 50000)) + "];");
+            break;
+        case "nested-grouped-conditional-arrows":
+            compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):T=>(", 40)) + "[" + string.Join(',', Enumerable.Repeat("1", 50000)) + "]" + new string(')', 40) + ";");
+            break;
+        case "deep-conditional-arrows":
+            Expect("SyntaxDepthLimit", () => compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):T=>", 10000)) + "1;"));
+            Expect("SyntaxDepthLimit", () => compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):T=>(", 8000)) + "1;"));
+            break;
+        case "many-conditional-arrows":
+            compiler.ParseScript(string.Concat(Enumerable.Repeat("v=c?(a):T=>a;", 5000)) + string.Concat(Enumerable.Repeat("v=c?(a):T=>a:0;", 5000)));
+            break;
+        case "conditional-arrow-type-arguments":
+            foreach (var item in new[] { "a<b", "a<b<c>/2", "a<b<c>>/2" })
+                compiler.ParseScript("v=" + string.Concat(Enumerable.Repeat("c?(a):T=>(", 40)) + "[" + string.Join(',', Enumerable.Repeat(item, 10000)) + "]" + string.Concat(Enumerable.Repeat("):0", 40)) + ";");
             break;
         case "deep-syntax":
         case "raised-syntax-limit":

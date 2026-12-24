@@ -91,6 +91,7 @@ jobs:
         name: nuget-packages
         path: artifacts/packages/*.nupkg
         if-no-files-found: error
+        overwrite: true
         retention-days: 14
     - name: Publish CI Packages
       if: github.repository == 'FoundatioFx/Jint.TypeScript' && github.event_name != 'pull_request' && github.actor != 'dependabot[bot]'
@@ -100,23 +101,14 @@ jobs:
       run: |
         for package in artifacts/packages/*.nupkg; do
           dotnet nuget push "$package" --source https://nuget.pkg.github.com/foundatiofx/index.json --api-key "$GITHUB_TOKEN" --skip-duplicate
-          if [ -n "$FEEDZ_KEY" ]; then
+          # A branch version sorts above main's, so a branch package would become the documented install.
+          if [ -n "$GIT_BRANCH_SUFFIX" ]; then
+            echo "Feedz receives only main, maintenance branches and tags."
+          elif [ -n "$FEEDZ_KEY" ]; then
             dotnet nuget push "$package" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
           else
             echo "::warning::FEEDZ_KEY is unavailable. Feedz publishing was skipped."
           fi
-        done
-    - name: Publish Release Packages
-      if: github.repository == 'FoundatioFx/Jint.TypeScript' && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v') && github.actor != 'dependabot[bot]'
-      env:
-        NUGET_KEY: ${{ secrets.NUGET_KEY }}
-      run: |
-        if [ -z "$NUGET_KEY" ]; then
-          echo "::error::NUGET_KEY is required to publish a version tag to NuGet.org."
-          exit 1
-        fi
-        for package in artifacts/packages/*.nupkg; do
-          dotnet nuget push "$package" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_KEY" --skip-duplicate
         done
     - name: Upload Test Results
       if: always()
@@ -128,3 +120,17 @@ jobs:
           samples/Jint.TypeScript.Sample/ClientApp/test-results
         if-no-files-found: ignore
         retention-days: 7
+
+  # Trusted publishing exchanges this job's identity for a short-lived NuGet.org key.
+  # The policy on NuGet.org names this repository and workflow file.
+  publish:
+    needs: build
+    if: github.repository == 'FoundatioFx/Jint.TypeScript' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+
+    steps:
+    - uses: FoundatioFx/Foundatio/.github/actions/nuget-publish@main
+      with:
+        user: ${{ secrets.NUGET_USER }}

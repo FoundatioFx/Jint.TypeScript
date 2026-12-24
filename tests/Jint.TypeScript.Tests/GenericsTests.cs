@@ -198,6 +198,44 @@ public class GenericsTests
     public void Rejects_invalid_or_unsupported_neighbors(string source) =>
         Assert.Throws<TypeScriptParseException>(() => Compiler.ParseScript(source, "generics.ts"));
 
+    [Theory]
+    [InlineData("class C {public private value: number;}")]
+    [InlineData("class C {public public value: number;}")]
+    [InlineData("class C {readonly readonly value: number;}")]
+    public void Reports_conflicting_modifiers_as_duplicates(string source) =>
+        Assert.Equal("DuplicateClassModifier", Assert.Throws<TypeScriptParseException>(() => Compiler.ParseScript(source)).Code);
+
+    [Theory]
+    [InlineData("type out<T> = T; id<out<1>>(42);")]
+    [InlineData("type is<T> = T; id<is<1> | is<2>>(42);")]
+    [InlineData("type asserts<T> = T; id<Map<asserts<1>, asserts<2>>>(42);")]
+    [InlineData("type out<T> = T; id<(out: any) => out<1>>(42);")]
+    [InlineData("type is<T> = T; id<{ is: is<1> }>(42);")]
+    [InlineData("type is<T> = T; id<(x: any) => x is is<1>>(42);")]
+    [InlineData("id<(x: any) => x is <T>(y: T) => void>(42);")]
+    [InlineData("id<(x: any) => asserts x is string>(42);")]
+    [InlineData("id<abstract new <T>() => T>(42);")]
+    [InlineData("id<keyof\n{ a: 1 }>(42);")]
+    [InlineData("id<Module.default<1>>(42);")]
+    [InlineData("id<Map<M.const<1>, M.new.in<2>>>(42);")]
+    [InlineData("id<M.instanceof<1> | M.extends<2>>(42);")]
+    [InlineData("id<{ instanceof: M.instanceof<1> }>(42);")]
+    [InlineData("const f = true ? (x): M.instanceof<1> => x : null; f(42);")]
+    [InlineData("const o = { default: 9 }, a = 1, b = 5, c = 3; [a < o.default - 1, b > (c)].length + 40;")]
+    [InlineData("const a = 1, b = 5, c = 3, out = 9; [a < out - 1, b > (c)].length + 40;")]
+    [InlineData("const a = 1, b = 5, c = 3, infer = 9; [a < infer - 1, b > (c)].length + 40;")]
+    [InlineData("const a = 1, is = 9; (a < is << 2 > (0)) ? 42 : 0;")]
+    public void Contextual_type_words_can_be_names(string source) =>
+        Assert.Equal(42, new Engine().Evaluate(Compiler.PrepareScript("const id = x => x; " + source)).AsNumber());
+
+    [Theory]
+    [InlineData("const f = x => x; const g = f<number> as any; g(42);")]
+    [InlineData("const f = x => x; const g = f<number> satisfies Function; g(42);")]
+    [InlineData("const C = class implements Shape { value = 42; }; new C().value;")]
+    [InlineData("const C = class implements A.default<number>, B { value = 42; }; new C().value;")]
+    public void Erases_instantiation_assertions_and_unnamed_class_heritage(string source) =>
+        Assert.Equal(42, new Engine().Evaluate(Compiler.PrepareScript(source)).AsNumber());
+
     [Fact]
     public void Erasure_preserves_optional_calls_receivers_eval_and_evaluation_order()
     {

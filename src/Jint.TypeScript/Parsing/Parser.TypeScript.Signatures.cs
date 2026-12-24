@@ -26,7 +26,7 @@ internal sealed partial class Parser
         return true;
     }
 
-    private void ParseReturnType(bool allowConditional = true)
+    private void ParseReturnType()
     {
         // Only return positions admit predicates. The cheap character check keeps
         // ordinary return annotations off the tokenizer lookahead path.
@@ -51,13 +51,13 @@ internal sealed partial class Parser
                 {
                     if (asserts) Next();
                     if (!Eat(TokenType.This)) ReadTypeIdentifier();
-                    if (!CanInsertSemicolon() && EatContextual("is")) ParseType(allowConditional);
+                    if (!CanInsertSemicolon() && EatContextual("is")) ParseType();
                     else if (!asserts) TypeScriptError("ExpectedPredicateType", "Expected a predicate type");
                     return;
                 }
             }
         }
-        ParseType(allowConditional);
+        ParseType();
     }
 
     private void ParseTypeQuery()
@@ -69,24 +69,12 @@ internal sealed partial class Parser
             return;
         }
         if (!Eat(TokenType.This)) ReadTypeIdentifier();
-        while (Eat(TokenType.Dot))
-        {
-            if (_tokenizer._containsEscape || (_tokenizer._type != TokenType.Name && _tokenizer._type.Keyword is null))
-                TypeScriptError("ExpectedTypeQueryName", "Expected a qualified value name");
-            Next(ignoreEscapeSequenceInKeyword: true);
-        }
+        ParseQualifiedNameTail("ExpectedTypeQueryName", "Expected a qualified value name");
         if (IsTypeOperator("<") && !CanInsertSemicolon())
         {
             if (_tokenizer.CharCodeAt(_tokenizer._start + 1) == '<')
                 TypeScriptError("AmbiguousTypeQueryArguments", "Parenthesize a generic function type in a type query argument");
-            Next();
-            ParseType();
-            while (Eat(TokenType.Comma))
-            {
-                if (IsTypeOperator(">")) break;
-                ParseType();
-            }
-            if (!IsTypeOperator(">")) TypeScriptError("ExpectedTypeClose", "Expected '>' after type query arguments");
+            ParseTypeArgumentList();
             Next();
         }
     }
@@ -99,22 +87,10 @@ internal sealed partial class Parser
         // Import attributes have their own grammar and remain outside this slice.
         // The erased string never becomes a module dependency or runtime import.
         Expect(TokenType.ParenRight);
-        while (Eat(TokenType.Dot))
-        {
-            if (_tokenizer._containsEscape || (_tokenizer._type != TokenType.Name && _tokenizer._type.Keyword is null))
-                TypeScriptError("ExpectedImportTypeName", "Expected a qualified import type name");
-            Next(ignoreEscapeSequenceInKeyword: true);
-        }
+        ParseQualifiedNameTail("ExpectedImportTypeName", "Expected a qualified import type name");
         if (IsTypeOperator("<") && !CanInsertSemicolon())
         {
-            Next();
-            ParseType();
-            while (Eat(TokenType.Comma))
-            {
-                if (IsTypeOperator(">")) break;
-                ParseType();
-            }
-            if (!IsTypeOperator(">")) TypeScriptError("ExpectedTypeClose", "Expected '>' after import type arguments");
+            ParseTypeArgumentList();
             Next();
         }
     }
