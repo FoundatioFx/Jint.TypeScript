@@ -13,8 +13,10 @@ public sealed record TypeScriptOptions
     public int MaxTypeDepth { get; init; } = 64;
     /// <summary>Maximum nested runtime syntax depth. Default: 256; must be positive.</summary>
     public int MaxSyntaxDepth { get; init; } = 256;
-    /// <summary>Maximum AST depth passed to Jint's recursive preparation visitors (1–256).</summary>
-    public int MaxAstDepth { get; init; } = 256;
+    /// <summary>Maximum AST depth passed to Jint's recursive preparation visitors. Default: 256; must be positive.</summary>
+    /// <remarks>Raise it for long flat operator chains such as generated concatenations. Above 256, Jint still
+    /// rejects what it cannot prepare on the current thread's stack, also as <c>AstDepthLimit</c>.</remarks>
+    public int MaxAstDepth { get; init; } = TypeScriptCompiler.DefaultMaxAstDepth;
     /// <summary>Allows a top-level return in scripts. Default: true. Modules always reject it.</summary>
     public bool AllowReturnOutsideFunction { get; init; } = true;
     /// <summary>Parses scripts in strict mode. Default: false. Modules and explicit strict directives remain strict.</summary>
@@ -34,6 +36,5 @@ public sealed record TypeScriptOptions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxTypeDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxSyntaxDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxAstDepth);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(MaxAstDepth, 256);
     }
 }

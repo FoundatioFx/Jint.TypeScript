@@ -47,7 +47,7 @@
             </aside>
         </main>
         <dialog id="file-dialog"><form id="file-form"><h2 id="file-dialog-title">Add a file</h2><label for="filename">Filename</label><input id="filename" placeholder="lib/helper.ts" autocomplete="off" required maxlength="240" /><p id="file-error" role="alert"></p><p class="dialog-hint">Use .ts for TypeScript, .js for JavaScript with JSDoc, or .d.ts for editor declarations. Folders use /.</p><div class="dialog-actions"><button type="button" id="cancel-file">Cancel</button><button class="primary" id="save-file">Add file</button></div></form></dialog>
-        <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-description"></p><div class="dialog-actions"><button value="cancel">Cancel</button><button value="confirm" class="primary">Continue</button></div></form></dialog>
+        <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-description"></p><div class="dialog-actions"><button value="cancel">Cancel</button><button value="confirm" class="primary" id="confirm-action">Continue</button></div></form></dialog>
         <div id="toast" role="alert" hidden></div>
     </div>
     <script type="module" src="/src/main.ts"></script>

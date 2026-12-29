@@ -4,11 +4,11 @@
     "net10.0": {
       "Acornima.Extras": {
         "type": "Direct",
-        "requested": "[1.9.4, )",
-        "resolved": "1.9.4",
-        "contentHash": "bRHIPq4JA32ObtxP/gm89PrB14PmoDxyTeysa7MBX6QpKZI39pHq6VBG5od/7QMboQ5hXLTzyhO0pMKWnAz8qQ==",
+        "requested": "[1.9.6, )",
+        "resolved": "1.9.6",
+        "contentHash": "3bFdxz6vWbHWfKrYkOZuSCM/gkMjLuybxfScs5s3CYXEQfKpe77T1wAq8hWTi8nx/JOUgcVz9R+XB/EabN+FFQ==",
         "dependencies": {
-          "Acornima": "1.9.4"
+          "Acornima": "1.9.6"
         }
       },
       "Microsoft.NET.Test.Sdk": {
@@ -40,15 +40,15 @@
       },
       "Acornima": {
         "type": "Transitive",
-        "resolved": "1.9.4",
-        "contentHash": "V0NJHuNoenRiqgcakd4Eiawjb5+Atkfz+E+AHrNQolkbM9I5MPi4II1BIORQrsYYEHn0fxP0ERWok3mZkeTYLw=="
+        "resolved": "1.9.6",
+        "contentHash": "drXiNGY35YBc3hKR/ajaFgU7pS/ZjM0vgr4nzady8Zjte7Rrv2GlX5Dg5/Jy3VmTQ0UHxKl4aghzI82zlnSgtg=="
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview.2726",
-        "contentHash": "BPcQ+rTr6vEu8k2JVm44e1AFFvYUuTKkd5dXkWRSc0vD+uH2CsHIGpQfum6VabIOg26Kp5HIjCL4ZsX87e3ixA==",
+        "resolved": "5.0.0-preview.2961",
+        "contentHash": "dGMru0PAfuUCTaHUadtVRkNQsVXJZt/2DeTuU3d8nDqhV9aP4s0umXHwdoOvrvUgVCns/Pt0Flmf0zAbUbKuwQ==",
         "dependencies": {
-          "Acornima": "1.9.4"
+          "Acornima": "1.9.6"
         }
       },
       "Microsoft.CodeCoverage": {
@@ -112,8 +112,8 @@
       "jint.typescript": {
         "type": "Project",
         "dependencies": {
-          "Acornima": "[1.9.4, )",
-          "Jint": "[5.0.0-preview.2726, )"
+          "Acornima": "[1.9.6, )",
+          "Jint": "[5.0.0-preview.2961, )"
         }
       },
       "jint.typescript.sample": {
@@ -126,11 +126,11 @@
     "net8.0": {
       "Acornima.Extras": {
         "type": "Direct",
-        "requested": "[1.9.4, )",
-        "resolved": "1.9.4",
-        "contentHash": "bRHIPq4JA32ObtxP/gm89PrB14PmoDxyTeysa7MBX6QpKZI39pHq6VBG5od/7QMboQ5hXLTzyhO0pMKWnAz8qQ==",
+        "requested": "[1.9.6, )",
+        "resolved": "1.9.6",
+        "contentHash": "3bFdxz6vWbHWfKrYkOZuSCM/gkMjLuybxfScs5s3CYXEQfKpe77T1wAq8hWTi8nx/JOUgcVz9R+XB/EabN+FFQ==",
         "dependencies": {
-          "Acornima": "1.9.4"
+          "Acornima": "1.9.6"
         }
       },
       "Microsoft.NET.Test.Sdk": {
@@ -162,15 +162,15 @@
       },
       "Acornima": {
         "type": "Transitive",
-        "resolved": "1.9.4",
-        "contentHash": "V0NJHuNoenRiqgcakd4Eiawjb5+Atkfz+E+AHrNQolkbM9I5MPi4II1BIORQrsYYEHn0fxP0ERWok3mZkeTYLw=="
+        "resolved": "1.9.6",
+        "contentHash": "drXiNGY35YBc3hKR/ajaFgU7pS/ZjM0vgr4nzady8Zjte7Rrv2GlX5Dg5/Jy3VmTQ0UHxKl4aghzI82zlnSgtg=="
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview.2726",
-        "contentHash": "BPcQ+rTr6vEu8k2JVm44e1AFFvYUuTKkd5dXkWRSc0vD+uH2CsHIGpQfum6VabIOg26Kp5HIjCL4ZsX87e3ixA==",
+        "resolved": "5.0.0-preview.2961",
+        "contentHash": "dGMru0PAfuUCTaHUadtVRkNQsVXJZt/2DeTuU3d8nDqhV9aP4s0umXHwdoOvrvUgVCns/Pt0Flmf0zAbUbKuwQ==",
         "dependencies": {
-          "Acornima": "1.9.4"
+          "Acornima": "1.9.6"
         }
       },
       "Microsoft.CodeCoverage": {
@@ -234,8 +234,8 @@
       "jint.typescript": {
         "type": "Project",
         "dependencies": {
-          "Acornima": "[1.9.4, )",
-          "Jint": "[5.0.0-preview.2726, )"
+          "Acornima": "[1.9.6, )",
+          "Jint": "[5.0.0-preview.2961, )"
         }
       },
       "jint.typescript.sample": {

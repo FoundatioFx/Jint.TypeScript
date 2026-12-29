@@ -18,7 +18,9 @@ internal sealed partial class Parser
         Enclosing
     }
 
-    private readonly record struct OpenArrow(int Position, int Conditionals, PendingColon Pending);
+    // As in tsc, `(x: T) =>` can only be an arrow, and in its body `(y): U =>` is always a
+    // return type. The body of any other arrow inherits this from where the arrow stands.
+    private readonly record struct OpenArrow(int Position, int Conditionals, PendingColon Pending, bool AllowsReturnType = false);
 
     // What can come next in delimiters that may hold bindings, as in `(a, { b: [c] = [] })`.
     private enum BindingState : byte { NotBindings, Element, Target, AfterKey, AfterLiteralKey, AfterTarget, Default }
@@ -85,7 +87,7 @@ internal sealed partial class Parser
         var pending = PendingColon.None;
         // Describes the last closed delimiter; relevant only directly after it.
         bool closedBindings = false, closedTypedParameters = false, closedStartsExpression = false, closedFollowsAsync = false;
-        bool afterOperand = false, afterAsync = false, asyncStartsExpression = false, afterTypeParameters = false;
+        bool afterOperand = false, afterAsync = false, asyncStartsExpression = false, afterTypeParameters = false, afterTypedReturn = false;
         TokenType beforePrevious, previous = TokenType.Arrow, type = previous;
         var tokenContext = _tokenizer.CurrentContext;
         for (NextInArrowBody(); _tokenizer._type != TokenType.EOF;)
@@ -161,7 +163,12 @@ internal sealed partial class Parser
             {
                 ref var delimiter = ref AsSpan(delimiters)[^1];
                 if (type == TokenType.Arrow) delimiter.ContainsArrow = true;
-                else if (type == TokenType.Question) delimiter.Conditionals++;
+                // `(x?)` and `(x?, y)` can only be parameters.
+                else if (type == TokenType.Question)
+                {
+                    if (delimiter.Type == TokenType.ParenLeft && IsOptionalParameterQuestion()) delimiter.HasTypedParameters = true;
+                    else delimiter.Conditionals++;
+                }
                 // A colon after `)` is a nested function's return type, or belongs to a conditional.
                 else if (type == TokenType.Ellipsis
                     || (type == TokenType.Colon && previous != TokenType.ParenRight && (previous == TokenType.Question || delimiter.Conditionals-- == 0)))
@@ -180,19 +187,24 @@ internal sealed partial class Parser
                 // `async()` and `async(...x)` can also be calls, which no return type follows.
                 if (inHead || (afterParameters && closedTypedParameters
                     && (!closedFollowsAsync || IsArrowReturnType(inConsequent: true, requireColonAfterBody: false))))
+                {
+                    afterTypedReturn = !inHead;
                     skippedTypes = ParseTypeAnnotation(returnType: true);
+                }
                 else if (afterParameters && closedBindings && IsArrowReturnType(inConsequent: true, requireColonAfterBody: false))
                 {
                     // Resolve this arrow first, as tsc does. Its body starts right after the type.
-                    pending = conditionals > arrows[^1].Conditionals ? PendingColon.Separator : PendingColon.Enclosing;
-                    if (pending == PendingColon.Separator) conditionals--;
+                    if (conditionals > arrows[^1].Conditionals) { pending = PendingColon.Separator; conditionals--; }
+                    else if (!arrows[^1].AllowsReturnType) pending = PendingColon.Enclosing;
                     skippedTypes = ParseTypeAnnotation(returnType: true);
                 }
                 else if (EndArrowsAtColon(ref conditionals)) return;
             }
             else if (type == TokenType.Arrow)
             {
-                arrows.Add(new OpenArrow(_tokenizer._start, conditionals, pending));
+                var typedParameters = afterTypedReturn || (previous == TokenType.ParenRight && closedStartsExpression && closedTypedParameters);
+                arrows.Add(new OpenArrow(_tokenizer._start, conditionals, pending,
+                    typedParameters || (conditionals == arrows[^1].Conditionals && arrows[^1].AllowsReturnType)));
                 pending = PendingColon.None;
             }
             else if ((type == TokenType.Function || type == TokenType.Class) && !afterDot) inHead = true;
@@ -207,6 +219,7 @@ internal sealed partial class Parser
             asyncStartsExpression = startsExpression;
             tokenContext = _tokenizer.CurrentContext;
             if (skippedTypes) continue;
+            afterTypedReturn = false;
             if (afterAsync) _awaitIsKeyword = true;
             // A star that does not multiply starts a generator, as in `static *m() { }`.
             else if (type == TokenType.Star && (!followsOperand || previous == TokenType.Name || previous == TokenType.BraceRight)) _yieldIsKeyword = true;
@@ -353,7 +366,7 @@ internal sealed partial class Parser
             _tokenizer._contextStack.Push(tokenContext);
         // After that return type, a generator's body looks like an object literal.
         else if (type == TokenType.BraceLeft && tokenContext.Generator)
-            _tokenizer.OverrideContext(TokenContext.BracketsInStatement);
+            _tokenizer._contextStack.PeekRef() = TokenContext.BracketsInStatement;
         // Whether `async function` is an expression depends on what precedes `async`.
         else if (type == TokenType.Function && afterAsync)
         {

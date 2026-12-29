@@ -6,7 +6,7 @@ using Jint.TypeScript;
 // Isolate each adversarial input: stack exhaustion must fail this runner without
 // killing a test host or hanging CI. No source is executed by Jint in these probes.
 string[] cases = ["deep-types", "raised-type-limit", "deep-syntax", "raised-syntax-limit",
-    "deep-arrows", "deep-preparation", "max-preparation-depth", "long-union", "long-comparisons",
+    "deep-arrows", "deep-preparation", "max-preparation-depth", "raised-preparation-depth", "long-union", "long-comparisons",
     "long-identifier", "unterminated-string", "unterminated-template", "unterminated-comment", "unterminated-regex",
     "deep-objects", "deep-tuples", "deep-functions", "deep-constraints", "wide-interface", "many-type-imports",
     "deep-keyof", "deep-mapped", "deep-template-types", "long-assertions", "long-non-null", "wide-template-type",
@@ -204,6 +204,23 @@ static void Run(string name)
             break;
         case "max-preparation-depth":
             new TypeScriptCompiler(new() { MaxAstDepth = 256 }).PrepareScript("x" + string.Concat(Enumerable.Repeat(".x", 250)));
+            break;
+        case "raised-preparation-depth":
+            compiler = new(new() { MaxAstDepth = int.MaxValue });
+            // Jint guards its own recursion, so a small stack yields the limit error, not a crash.
+            Exception? failure = null;
+            var small = new Thread(() =>
+            {
+                try
+                {
+                    Expect("AstDepthLimit", () => compiler.PrepareScript("x" + string.Concat(Enumerable.Repeat(" + x", 45000))));
+                    Expect("AstDepthLimit", () => compiler.PrepareModule("x" + string.Concat(Enumerable.Repeat("()", 45000))));
+                }
+                catch (Exception error) { failure = error; }
+            }, 256 * 1024);
+            small.Start();
+            small.Join();
+            if (failure is not null) throw failure;
             break;
         case "long-union":
             compiler.ParseScript("let x: " + string.Join(" | ", Enumerable.Repeat("T", 100000)) + " = 1;");

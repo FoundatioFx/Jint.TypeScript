@@ -27,7 +27,7 @@ For optional use from outside the repository, `node eng/install-update-skill.mjs
 | `Parser.Statement.cs` | Erased declarations/imports/exports/signatures, typed classes, deferred variable construction and original ranges. |
 | `Parser.LVal.cs` | Typed bindings, receiver parameters and rejection of assertions/instantiations as binding targets. |
 | `Parser.Helpers.cs` | Public init-only AST finalization boundary. |
-| `Tokenizer.cs` | One type-mode hook to split adjacent angle brackets. |
+| `Tokenizer.cs` | One type-mode hook to split adjacent angle brackets, and switchable regex-context tracking for the arrow-body scan. |
 
 Put new grammar logic in an owned partial and keep its call site small. Add each new owned path to the manifest. Keep upstream method bodies in their original files so future upstream fixes still merge into them; moving an entire method into a partial merely hides ownership. A state field that must participate in reset or lookahead still needs the corresponding upstream hook.
 

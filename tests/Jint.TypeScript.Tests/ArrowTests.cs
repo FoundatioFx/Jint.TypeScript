@@ -20,6 +20,9 @@ public class ArrowTests
     [InlineData("const f = (x: number = /a/.test('a') ? 42 : 0) => x; f()")]
     [InlineData("const f = (x: number): number => true ? (x) : 0; f(42)")]
     [InlineData("const f = false ? (x: number): number => 1 : (x: number): number => x; f(42)")]
+    [InlineData("const id = 42; const f = true ? (id) : pre => (n: number): string => (u): string => pre + n + u; f")]
+    [InlineData("const b = 0; const f = false ? (b) : c => (d?): number => c + (d ?? 2); f(40)()")]
+    [InlineData("const b = 0; const f = false ? (b) : c => (d?, e = 1): number => c + e + (d ?? 1); f(40)()")]
     public void Executes_typed_arrows(string source) =>
         Assert.Equal(42, new Engine().Evaluate(Compiler.PrepareScript(source)).AsNumber());
 

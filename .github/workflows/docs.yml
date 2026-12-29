@@ -47,7 +47,7 @@ jobs:
           samples/Jint.TypeScript.Sample/ClientApp/package-lock.json
 
     - name: Install dependencies
-      run: npm ci
+      run: npm ci --ignore-scripts
       working-directory: docs
 
     # The sample's Monaco frontend and Jint.TypeScript compiled to WebAssembly, into docs/public/playground-app/.

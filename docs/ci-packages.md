@@ -25,6 +25,10 @@ Releases need two things on the NuGet.org side:
 
 Without them the `publish` job fails; the package is still on GitHub Packages and Feedz, and that job can be rerun by itself.
 
+Jint removes old previews from its feed. The same step therefore copies the pinned Jint package (`jint.package` in `eng/upstream.json`) to Foundatio Feedz, and `NuGet.Config` restores `Jint` from either feed. A pin that has never built on main, a maintenance branch or a tag is not mirrored yet.
+
+Until Jint 5 is released, the [Jint Bump workflow](../.github/workflows/jint-bump.yml) runs daily: it moves the pin to the newest preview, mirrors that package, builds and tests, and opens a pull request from `chore/jint-bump`. The Build workflow does not start for that pull request by itself; close and reopen it. If the new preview needs another Acornima version, it opens an issue instead, because that requires a [parser update](upstream-updates.md). It needs the repository setting that lets GitHub Actions create pull requests. Delete the workflow, `eng/bump-jint.mjs` and its test when Jint 5 is on NuGet.org.
+
 If the Feedz secret is unavailable, the workflow reports that Feedz publishing was skipped. GitHub Packages and the downloadable artifact remain available.
 
 GitHub Packages uses the built-in token and the repository URL in the package metadata. If a package with this name already exists under the organization, grant this repository Actions access to it before publishing.

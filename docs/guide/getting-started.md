@@ -54,6 +54,35 @@ The `interface` and `declare const` declarations exist only for your editor; the
 Types are not checked at runtime. Type-check scripts with your editor or `tsc`, and configure Jint execution constraints (such as statement, memory and time limits) on the engine separately.
 :::
 
+## Handle errors
+
+Parsing and execution fail in different ways. Catch both when a script author needs to see what went wrong and where:
+
+```csharp
+using Jint.Runtime;
+
+try
+{
+    var script = compiler.PrepareScript(source, "shipping.ts");
+    var result = new Engine().SetValue("order", order).Evaluate(script);
+}
+catch (TypeScriptParseException error)
+{
+    // Invalid or unsupported syntax, or a parser limit. Code is stable, such as "UnsupportedEnum" or "TokenLimit".
+    // Description is the message without the location. Lines are one-based and columns zero-based.
+    Console.WriteLine($"{error.SourceFile}({error.Position.Line},{error.Position.Column + 1}): {error.Code}: {error.Description}");
+}
+catch (JavaScriptException error)
+{
+    // The script threw. The location refers to the original TypeScript, not to erased JavaScript.
+    var where = JintException.TryGetJavaScriptLocation(error, out var location)
+        ? $"{location.SourceFile}({location.Start.Line},{location.Start.Column + 1}): " : "";
+    Console.WriteLine(where + error.Message);
+}
+```
+
+`error.Message` on a `TypeScriptParseException` already includes the file, line and one-based column, which is enough for a log. Jint reports exceeded execution constraints with its own exception types; catch those as your host requires. The sample's [PlaygroundRunner](https://github.com/FoundatioFx/Jint.TypeScript/blob/main/samples/Jint.TypeScript.Sample/PlaygroundRunner.cs) shows a fuller version that also handles modules, rejected promises and stack traces.
+
 ## Next steps
 
 - Try it without installing anything in the [Playground](/playground).

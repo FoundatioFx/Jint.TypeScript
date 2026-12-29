@@ -27,6 +27,6 @@ Handwritten hooks are limited to five upstream files:
 - **`Parser.Statement.cs`:** erase type-only declarations and signatures, handle typed classes, and preserve runtime bindings, module semantics, and statement ranges.
 - **`Parser.LVal.cs`:** consume binding/parameter annotations and explicit `this` parameters while retaining assignment-target validation.
 - **`Parser.Helpers.cs`:** finalize official AST nodes through public APIs while retaining source locations and node accounting.
-- **`Tokenizer.cs`:** enter type mode so nested generic closers such as `>>` can be split without changing ordinary JavaScript shifts.
+- **`Tokenizer.cs`:** enter type mode so nested generic closers such as `>>` can be split without changing ordinary JavaScript shifts, and let the arrow-body scan switch on regex-context tracking, which a parser-driven tokenizer otherwise skips.
 
 Most TypeScript logic lives in our own partial files. Import tooling also adapts namespaces, shared types, and AST construction to public APIs; those automated changes are additional to the handwritten hooks. See the [customization audit](upstream-customization-audit.md) for the full rationale and the [update workflow](upstream-updates.md) for how we track and merge upstream changes.

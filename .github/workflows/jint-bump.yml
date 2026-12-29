@@ -1,0 +1,117 @@
+name: Jint Bump
+# Temporary. Jint 5 exists only as CI previews, which its feed removes after a while, so this
+# moves the pin to the newest one each day. When Jint 5 is on NuGet.org, delete this file,
+# eng/bump-jint.mjs and eng/tests/bump-jint.test.mjs. Nothing else refers to them.
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jint-bump
+  cancel-in-progress: false
+
+env:
+  BRANCH: chore/jint-bump
+
+jobs:
+  bump:
+    if: github.repository == 'FoundatioFx/Jint.TypeScript'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+      with:
+        ref: main
+        # Later steps run npm tooling; only the push step gets a token.
+        persist-credentials: false
+    - name: Setup Node
+      uses: actions/setup-node@v7.0.0
+      with:
+        node-version: '22.23.2'
+    - name: Find Newest Jint
+      id: jint
+      run: node eng/bump-jint.mjs
+    - name: Report Needed Parser Update
+      if: steps.jint.outputs.blocked != ''
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        TITLE: Jint ${{ steps.jint.outputs.version }} needs an Acornima update
+        BLOCKED: ${{ steps.jint.outputs.blocked }}
+        PREVIOUS: ${{ steps.jint.outputs.previous }}
+      run: |
+        if [ -z "$(gh issue list --state open --search "in:title \"needs an Acornima update\"" --json number --jq '.[].number')" ]; then
+          gh issue create --title "$TITLE" --body "$BLOCKED The pin stays on $PREVIOUS, which Jint's feed will remove. Update the vendored parser with the \`jint-update-acornima\` skill (docs/upstream-updates.md), then bump Jint."
+        fi
+    - name: Setup .NET Core
+      if: steps.jint.outputs.changed == 'true'
+      uses: actions/setup-dotnet@v6.0.0
+      with:
+        dotnet-version: |
+          8.0.x
+          10.0.x
+    - name: Update Package Locks
+      if: steps.jint.outputs.changed == 'true'
+      run: |
+        dotnet restore Jint.TypeScript.slnx --force-evaluate
+        dotnet restore samples/Jint.TypeScript.Playground.Wasm --force-evaluate
+        dotnet restore Jint.TypeScript.slnx --locked-mode
+    - name: Mirror Jint Package
+      # Before the tests, so a preview that needs fixes here stays restorable while they are made.
+      if: steps.jint.outputs.changed == 'true'
+      env:
+        FEEDZ_KEY: ${{ secrets.FEEDZ_KEY }}
+        JINT: ${{ steps.jint.outputs.version }}
+      run: |
+        if [ -n "$FEEDZ_KEY" ]; then
+          packages=$(dotnet nuget locals global-packages --list | sed "s/^global-packages: //")
+          dotnet nuget push "$packages/jint/$JINT/jint.$JINT.nupkg" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
+        else
+          echo "::warning::FEEDZ_KEY is unavailable. Jint $JINT was not mirrored."
+        fi
+    # A pull request opened with GITHUB_TOKEN does not start the Build workflow, so check here.
+    - name: Build
+      if: steps.jint.outputs.changed == 'true'
+      run: |
+        npm ci --ignore-scripts --prefix samples/Jint.TypeScript.Sample/ClientApp
+        npm run build --prefix samples/Jint.TypeScript.Sample/ClientApp
+        dotnet build Jint.TypeScript.slnx --configuration Release --no-restore -p:SkipPlaygroundBuild=true
+    - name: Run Tests
+      if: steps.jint.outputs.changed == 'true'
+      run: |
+        node --test eng/tests/*.test.mjs
+        dotnet test tests/Jint.TypeScript.Tests --configuration Release --no-build --no-restore
+        dotnet run --project tests/Jint.TypeScript.Stress -c Release -f net8.0 --no-build --no-restore
+        dotnet run --project tests/Jint.TypeScript.Stress -c Release -f net10.0 --no-build --no-restore
+    - name: Open Pull Request
+      if: steps.jint.outputs.changed == 'true'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        TITLE: Update to Jint ${{ steps.jint.outputs.version }}
+        PREVIOUS: ${{ steps.jint.outputs.previous }}
+        VERSION: ${{ steps.jint.outputs.version }}
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git checkout -B "$BRANCH"
+        git add -- src/Jint.TypeScript/Jint.TypeScript.csproj eng/upstream.json '*packages.lock.json'
+        git commit -m "$TITLE"
+        git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
+        body="Moves the Jint pin from $PREVIOUS to $VERSION, the newest preview on Jint's feed. Review Jint's changes between the two before merging.
+
+        The [bump run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) built this and passed the .NET tests and stress runners on both frameworks. The Build workflow does not start for this pull request by itself; close and reopen it to run the full checks."
+        number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+        if [ -n "$number" ]; then
+          gh pr edit "$number" --title "$TITLE" --body "$body"
+        else
+          gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$body"
+        fi

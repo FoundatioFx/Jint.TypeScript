@@ -60,7 +60,6 @@ test('executes every real example and displays host logs', async ({ page }) => {
         await expect(page.locator('#logs')).not.toBeEmpty();
     }
     expect(errors).toEqual([]);
-    await page.screenshot({ path: `../../../artifacts/dx-review/playground${site ? '-site' : ''}.png`, fullPage: true });
 });
 test('adds an imported file, executes it, and restores edits after reload', async ({ page }) => {
     await open(page);
@@ -203,7 +202,6 @@ test('uses real JSDoc IntelliSense and preserves execution through conversion, U
     await page.keyboard.press('Control+Space');
     await expect(page.locator('.suggest-widget.visible')).toContainText('discountPercent');
     await expect(page.locator('.suggest-widget.visible')).toContainText('lines');
-    await page.screenshot({ path: '../../../artifacts/jsdoc-conversion/playground-jsdoc.png', fullPage: true });
     await page.keyboard.press('Escape');
     await edit(page, original['migration/main.js']!);
     await expect(page.locator('#problem-count')).toHaveText('0');

@@ -163,6 +163,8 @@ function load(example: Example, saved?: SavedWorkspace, focus = false) {
     loading = true;
     editor.setModel(null);
     for (const model of models.values()) model.dispose();
+    // A new model at the same filename would otherwise show the last run's error.
+    monaco.editor.removeAllMarkers('runtime');
     models.clear(); views.clear(); active = '';
     current = example;
     for (const [name, source] of Object.entries(saved?.files ?? example.files)) addModel(name, source);
@@ -290,6 +292,8 @@ async function run() {
                 message: error.message, code: error.code, startLineNumber: error.line, endLineNumber: error.line,
                 startColumn: error.column ?? 1, endColumn: (error.column ?? 1) + 1 }]);
         }
+        // In the stacked phone layout the result is below the editor.
+        if (matchMedia('(max-width: 720px)').matches) $('result-panel').scrollIntoView({ block: 'nearest' });
     } catch (error) {
         if (controller.signal.aborted) { if (runRevision === revision) $('run-status').textContent = 'Canceled'; }
         else { toast(error instanceof Error ? error.message : String(error)); $('run-status').textContent = runtimeKind === 'server' ? 'Connection failed' : 'Run failed'; }
@@ -302,9 +306,10 @@ function toast(message: string, kind: 'error' | 'success' = 'error') {
     $('toast').textContent = message; $('toast').className = kind; $('toast').hidden = false;
     toastTimer = setTimeout(() => $('toast').hidden = true, 6000);
 }
-async function confirmAction(title: string, description: string) {
+async function confirmAction(title: string, description: string, action: string) {
     const dialog = $<HTMLDialogElement>('confirm-dialog');
     $('confirm-title').textContent = title; $('confirm-description').textContent = description;
+    $('confirm-action').textContent = action;
     dialog.returnValue = ''; dialog.showModal();
     return new Promise<boolean>(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true }));
 }
@@ -327,6 +332,7 @@ $('file-form').onsubmit = event => {
     if (!/\.(ts|js)$/.test(name) || /[\\:\x00-\x1f]/.test(name) || name.split('/').some(part => !part || part === '.' || part === '..')) {
         $('file-error').textContent = 'Use a relative .ts or .js filename, such as lib/helper.ts.'; return;
     }
+    if (name.length > 240) { $('file-error').textContent = 'Use a filename of at most 240 characters.'; return; }
     if (models.has(name) && name !== renameFrom) { $('file-error').textContent = 'A file with this name already exists.'; return; }
     if (name !== renameFrom) {
         const text = renameFrom ? models.get(renameFrom)!.getValue() : name.endsWith('.d.ts')
@@ -343,7 +349,7 @@ $('file-form').onsubmit = event => {
 };
 $('delete-file').onclick = async () => {
     const name = active;
-    if (models.size <= 1 || !await confirmAction(`Delete ${name}?`, 'Imports that reference this file will need to be updated.')) return;
+    if (models.size <= 1 || !await confirmAction(`Delete ${name}?`, 'Imports that reference this file will need to be updated.', 'Delete')) return;
     const model = models.get(name)!; models.delete(name); model.dispose();
     activate(models.keys().next().value!); changed(); refreshLanguageService();
 };
@@ -395,11 +401,11 @@ $('format-file').onclick = () => void editor.getAction('editor.action.formatDocu
 $('run').onclick = () => void run();
 $('entry').onchange = changed;
 $('input').oninput = changed;
-$('reset').onclick = async () => { if (await confirmAction('Reset this example?', 'Your local edits will be replaced with the original example.')) load(current); };
+$('reset').onclick = async () => { if (await confirmAction('Reset this example?', 'Your local edits will be replaced with the original example.', 'Reset')) load(current); };
 $('examples').onchange = async () => {
     const next = examples.find(example => example.id === $<HTMLSelectElement>('examples').value)!;
     const edited = JSON.stringify(files()) !== JSON.stringify(current.files) || $<HTMLTextAreaElement>('input').value !== JSON.stringify(current.input, null, 2);
-    if (edited && !await confirmAction('Open another example?', 'This will replace the current files and input, including your local edits.')) {
+    if (edited && !await confirmAction('Open another example?', 'This will replace the current files and input, including your local edits.', 'Open')) {
         $<HTMLSelectElement>('examples').value = current.id; return;
     }
     load(next);
@@ -436,6 +442,15 @@ try {
     workerAccessor = worker;
     scheduleDiagnostics();
 } catch (error) {
-    toast(error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    toast(message);
     $('language-status').textContent = 'Editor service unavailable';
+    // Without the examples there is no workspace. Say so where it stays visible, and offer a way out.
+    if (!models.size) {
+        $('run-status').textContent = 'Could not load'; $('run-status').className = 'error';
+        const heading = document.createElement('h2'), text = document.createElement('p'), reload = document.createElement('button');
+        heading.textContent = 'The playground could not load.'; text.textContent = message;
+        reload.textContent = 'Reload'; reload.onclick = () => location.reload();
+        $('empty-result').replaceChildren(heading, text, reload);
+    }
 }

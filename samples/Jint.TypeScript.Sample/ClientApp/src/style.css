@@ -5,7 +5,8 @@ button, input, select, textarea { font: inherit; }
 button, select { cursor: pointer; }
 button, select, input { color: #d5d9e2; background: #252830; border: 1px solid #3b3f49; border-radius: 5px; padding: 7px 12px; }
 button:hover, select:hover { background: #30343e; }
-button:disabled { opacity: .5; cursor: wait; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+#run:disabled { cursor: wait; }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #70d5b4; outline-offset: 2px; }
 a { color: inherit; text-decoration: none; }
 a:hover { color: #e6eeee; }
