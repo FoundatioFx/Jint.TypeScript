@@ -156,7 +156,8 @@ public class PlaygroundTests
     {
         var result = await new PlaygroundRunner().RunAsync(Request("export function run() { return /^(?=(a+)+b)/.test('a'.repeat(40)); }"));
         Assert.False(result.Success);
-        Assert.True(result.ElapsedMilliseconds < 2500, result.ElapsedMilliseconds.ToString());
+        // The regular-expression limit stops it, before the run deadline would report "Timeout".
+        Assert.Equal("RegexMatchTimeoutException", result.Diagnostic!.Code);
     }
 
     [Fact]
