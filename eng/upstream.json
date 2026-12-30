@@ -1,9 +1,9 @@
 {
-  "reviewedOn": "2026-12-23",
+  "reviewedOn": "2026-12-28",
   "acornima": {
     "repository": "https://github.com/adams85/acornima",
-    "commit": "1796747ae0cc095acd564c51c130796a3aeec896",
-    "package": "1.9.4",
+    "commit": "7c08d744690ceeea6373c38bbbc33efebd642046",
+    "package": "1.9.6",
     "generatedSources": "Acornima.SourceGenerators.StringMatcherGenerator: Parser, Tokenizer, TokenType"
   },
   "acornTypescript": {
@@ -14,10 +14,10 @@
   },
   "jint": {
     "repository": "https://github.com/sebastienros/jint",
-    "reviewedHead": "7d9a26fe196f455b827688e28c1509ef4b032492",
-    "package": "5.0.0-preview.2726",
+    "reviewedHead": "ebe9d01eb9e396e6abbe56425651145a872e75a3",
+    "package": "5.0.0-preview.2961",
     "feed": "https://f.feedz.io/sebastienros/jint/nuget/index.json",
-    "packageCommit": "7d9a26fe196f455b827688e28c1509ef4b032492"
+    "packageCommit": "ebe9d01eb9e396e6abbe56425651145a872e75a3"
   },
   "references": {
     "typescript": "7.0.2",

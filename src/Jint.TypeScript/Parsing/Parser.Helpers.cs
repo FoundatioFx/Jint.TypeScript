@@ -15,7 +15,7 @@ internal partial class Parser
     internal void Next(bool ignoreEscapeSequenceInKeyword = false, bool requireValidEscapeSequenceInTemplate = true)
     {
         CheckTokenBudget();
-        _tokenizer.Next(new TokenizerContext(_strict, ignoreEscapeSequenceInKeyword, requireValidEscapeSequenceInTemplate));
+        _tokenizer.NextInternal(new TokenizerContext(_strict, ignoreEscapeSequenceInKeyword, requireValidEscapeSequenceInTemplate));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

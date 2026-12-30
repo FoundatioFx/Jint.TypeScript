@@ -38,7 +38,7 @@
     "Parser.TypeScript.cs",
     "Tokenizer.TypeScript.cs"
   ],
-  "addedLines": 215,
-  "removedLines": 91,
-  "patchLines": 973
+  "addedLines": 221,
+  "removedLines": 93,
+  "patchLines": 989
 }

@@ -40,7 +40,7 @@ internal sealed partial class Parser
         var depth = 0;
         var found = false;
         var afterOperand = true;
-        var opensTypeParameters = false;
+        bool opensTypeParameters = false, afterTypeParameterName = false;
         var pendingConditionals = 0;
         TokenType? previous = null;
         probe._tokenizer.InType = true;
@@ -58,9 +58,13 @@ internal sealed partial class Parser
                 if (depth == 0 && !maybeTypeParameters && !isMember
                     && probe.EndsTypeArgumentScan(afterOperand, angles.Count, ref pendingConditionals)) break;
                 // '<' without a type name before it opens a function type's parameters.
-                // Anything else after it, as in `a << 24 >> (b)`, belongs to a shift.
+                // Anything else after it, as in `a << 24 >> (b)`, belongs to a shift. So
+                // does a name that no type parameter list continues, as in `a << b | c >> (d)`.
                 if (opensTypeParameters && type != TokenType.Name && type != TokenType.Const) break;
-                opensTypeParameters = !afterOperand && probe.IsTypeOperator("<");
+                if (afterTypeParameterName && type != TokenType.Comma && type != TokenType.Extends && type != TokenType.Eq
+                    && !probe.IsTypeOperator(">")) break;
+                afterTypeParameterName = opensTypeParameters && type == TokenType.Name;
+                opensTypeParameters = (!afterOperand && probe.IsTypeOperator("<")) || (opensTypeParameters && type == TokenType.Const);
                 afterOperand = isMember || probe.IsTypeOperand(afterOperand);
                 previous = type;
                 if (probe.IsTypeOperator("<"))
@@ -136,7 +140,16 @@ internal sealed partial class Parser
             || type == TokenType.LogicalOr || type == TokenType.LogicalAnd || type == TokenType.Coalesce || type == TokenType.BitwiseXor
             || type == TokenType.Equality || type == TokenType.IncDec || type == TokenType.PrefixOp || type == TokenType.Assign
             || type == TokenType.QuestionDot || (type == TokenType.InstanceOf && !inBraces)
-            || (type == TokenType.PlusMinus && !inBraces && (afterOperand || !Equals(_tokenizer._value.Value, "-")));
+            || (type == TokenType.PlusMinus && !inBraces && (afterOperand || !Equals(_tokenizer._value.Value, "-") || !IsBeforeNumber()));
+    }
+
+    // A minus sign starts a literal type only before a number, as in `-1`. Before anything
+    // else, as in `a < -b`, it negates an ordinary operand.
+    private bool IsBeforeNumber()
+    {
+        var next = _tokenizer.NextTokenPosition(out _, out _);
+        var ch = _tokenizer.CharCodeAt(next);
+        return ch is >= '0' and <= '9' || (ch == '.' && _tokenizer.CharCodeAt(next + 1) is >= '0' and <= '9');
     }
 
     // Outside nested brackets, tokens that belong to a statement, conditional or
@@ -473,12 +486,10 @@ internal sealed partial class Parser
         if (hasTypedParameters) return ParseTypeAnnotation(returnType: true);
         var inConsequent = (context & ExpressionContext.ConditionalConsequent) != 0;
         // An operand such as `(a ? b : c)` cannot be a parameter, so the colon is not its return type.
-        if (inConsequent)
-        {
-            if (!IsNullRef(ref destructuringErrors) && destructuringErrors.ParenthesizedBind >= 0) return false;
-            foreach (var parameter in parameters)
-                if (!CanBeBinding(parameter)) return false;
-        }
+        if (inConsequent && !IsNullRef(ref destructuringErrors) && destructuringErrors.ParenthesizedBind >= 0) return false;
+        // Nor can `(A.B)` in `case (A.B): y => y`.
+        foreach (var parameter in parameters)
+            if (!CanBeBinding(parameter)) return false;
         return IsArrowReturnType(inConsequent, requireColonAfterBody: inConsequent, isAsync) && ParseTypeAnnotation(returnType: true);
     }
 

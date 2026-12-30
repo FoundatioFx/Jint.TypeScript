@@ -165,21 +165,9 @@ internal partial class Parser
 
         EnterRecursion();
 
-        if (IsContextual("yield"))
+        if (IsContextual("yield") && InGenerator)
         {
-            if (InGenerator)
-            {
-                // Tokenizer's context tracking doesn't handle yield expressions in all cases. It's impossible to do that reliably
-                // (see also https://github.com/acornjs/acorn/pull/1443#issuecomment-5170294599). However, JSX parsing relies on
-                // this currently, so ensure the correct state.
-                _tokenizer._expressionAllowed = _tokenizer._trackRegExpContext;
-
-                return ExitRecursion(ParseYield(context));
-            }
-
-            // The tokenizer will assume an expression is allowed after
-            // `yield`, but this isn't that kind of yield
-            _tokenizer._expressionAllowed = false;
+            return ExitRecursion(ParseYield(context));
         }
 
         int oldParenAssign, oldTrailingComma;
@@ -444,11 +432,6 @@ internal partial class Parser
         Operator op;
         if (IsContextual("await") && CanAwait)
         {
-            // Tokenizer's context tracking doesn't handle await expressions at all. It's impossible to do that reliably
-            // (see also https://github.com/acornjs/acorn/pull/1443#issuecomment-5170294599). However, JSX parsing relies on
-            // this currently, so ensure the correct state.
-            _tokenizer._expressionAllowed = _tokenizer._trackRegExpContext;
-
             EnterRecursion();
             expr = ExitRecursion(ParseAwait(context));
             sawUnary = true;
@@ -955,7 +938,8 @@ internal partial class Parser
 
                 if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && !containsEsc && id.Name == "async" && !CanInsertSemicolon() && _tokenizer._type == TokenType.Function)
                 {
-                    _tokenizer.OverrideContext(TokenContext.FunctionInExpression);
+                    // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
+
                     Next();
                     return (FunctionExpression)ParseFunction(startMarker, FunctionOrClassFlags.None, isAsync: true, context & ~ExpressionContext.ForNew)!;
                 }
@@ -1064,7 +1048,7 @@ internal partial class Parser
                 return expr;
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.BraceLeft:
-                _tokenizer.OverrideContext(TokenContext.BracketsInExpression);
+                // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
 
                 SkipInit(out canBeArrow); // used as a dummy storage in this case to avoid repeated branching
                 isInPattern = ref (!IsNullRef(ref destructuringErrors) && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6
@@ -1083,13 +1067,12 @@ internal partial class Parser
                 return ParseTemplate(isTagged: false);
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.Slash:
-                // If a division operator appears in an expression position, the
-                // tokenizer got confused (or configured not to track regexps at all), and we force it to read a regexp instead.
+                // If a division operator appears in an expression position, re-read it as a regexp instead.
                 _tokenizer.ReadRegExp();
                 goto case TokenKind.RegExpLiteral;
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.Assign && "/=".Equals(_tokenizer._value.Value):
-                _tokenizer._position -= 1;
+                _tokenizer._position--;
                 _tokenizer.ReadRegExp();
                 goto case TokenKind.RegExpLiteral;
 
@@ -2148,7 +2131,7 @@ internal partial class Parser
     // identifiers.
     private Identifier ParseIdentifier(bool liberal = false)
     {
-        // https://github.com/acornjs/acorn/blob/8.19.2/acorn/src/expression.js > `pp.parseIdent = function`, `pp.parseIdentNode = function`
+        // https://github.com/acornjs/acorn/blob/700ed603ab52d2768b612faade578d7544aba7be/acorn/src/expression.js > `pp.parseIdent = function`, `pp.parseIdentNode = function`
 
         // NOTE: `parseIdentNode` was merged into this method.
 
@@ -2163,30 +2146,14 @@ internal partial class Parser
         {
             name = _tokenizer._type.Label;
 
-            if (_tokenizer._trackRegExpContext)
-            {
-                if (!liberal && _tokenizer._containsEscape)
-                {
-                    RaiseRecoverable(_tokenizer._start, InvalidEscapedReservedWord);
-                }
-
-                // To fix https://github.com/acornjs/acorn/issues/575
-                // `class` and `function` keywords push new context into `_state.ContextStack`.
-                // But there is no chance to pop the context if the keyword is consumed as an identifier such as a property name.
-                // If the previous token is a dot or `?.`, this does not apply because the context-managing code already ignored
-                // the keyword.
-                if (_tokenizer._type.Keyword.Value is Keyword.Class or Keyword.Function
-                    && _tokenizer._input.SliceBetween(_tokenizer._lastTokenStart, _tokenizer._lastTokenEnd) is not ("." or "?."))
-                {
-                    _tokenizer._contextStack.Pop();
-                }
-                _tokenizer._type = TokenType.Name;
-            }
+            // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
         }
         else
         {
             return Unexpected<Identifier>();
         }
+
+        // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
 
         Next(ignoreEscapeSequenceInKeyword: liberal);
 
@@ -2235,7 +2202,7 @@ internal partial class Parser
 
     private YieldExpression ParseYield(ExpressionContext context)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseYield = function`
+        // https://github.com/acornjs/acorn/blob/3b1c5128d46e4df539a096ce5e3852beec4a55da/acorn/src/expression.js > `pp.parseYield = function`
 
         if (_yieldPosition == 0)
         {
@@ -2243,13 +2210,18 @@ internal partial class Parser
         }
 
         var startMarker = StartNode();
+
+        // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
+
         Next();
 
         bool @delegate;
         Expression? argument;
         if (_tokenizer._type == TokenType.Semicolon || CanInsertSemicolon()
             || !_tokenizer._type.StartsExpression && _tokenizer._type != TokenType.Star
-                && !(_tokenizer._type == TokenType.Slash || _tokenizer._type == TokenType.Assign && "/=".Equals(_tokenizer._value.Value)))
+                && !(_tokenizer._type == TokenType.Slash
+                    || _tokenizer._type == TokenType.Assign && "/=".Equals(_tokenizer._value.Value)
+                    || _extension is not null && _extension.IsExprAtomStart()))
         {
             @delegate = false;
             argument = null;
@@ -2265,7 +2237,7 @@ internal partial class Parser
 
     private AwaitExpression ParseAwait(ExpressionContext context)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseAwait = function`
+        // https://github.com/acornjs/acorn/blob/3b1c5128d46e4df539a096ce5e3852beec4a55da/acorn/src/expression.js > `pp.parseAwait = function`
 
         if (_awaitPosition == 0)
         {
@@ -2273,6 +2245,9 @@ internal partial class Parser
         }
 
         var startMarker = StartNode();
+
+        // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
+
         Next();
 
         var argument = ParseMaybeUnary(sawUnary: true, incDec: false, ref NullRef<DestructuringErrors>(), context);

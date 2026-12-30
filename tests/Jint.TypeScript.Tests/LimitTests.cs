@@ -51,9 +51,36 @@ public class LimitTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new TypeScriptCompiler(options));
     }
 
+    [Theory]
+    [InlineData(" + 1")]
+    [InlineData(" || x")]
+    public void Raised_preparation_depth_runs_long_operator_chains(string operand)
+    {
+        var source = "let x: number = 1; x" + string.Concat(Enumerable.Repeat(operand, 600)) + ";";
+        Assert.Equal("AstDepthLimit", Assert.Throws<TypeScriptParseException>(() => new TypeScriptCompiler().PrepareScript(source)).Code);
+        Exception? failure = null;
+        var result = 0d;
+        // A fixed stack size keeps this independent of the test runner's threads.
+        var thread = new Thread(() =>
+        {
+            try { result = new Engine().Evaluate(new TypeScriptCompiler(new() { MaxAstDepth = 10_000 }).PrepareScript(source)).AsNumber(); }
+            catch (Exception error) { failure = error; }
+        }, 1024 * 1024);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal(operand == " + 1" ? 601 : 1, result);
+    }
+
     [Fact]
-    public void Preparation_depth_cannot_disable_stack_protection() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TypeScriptCompiler(new() { MaxAstDepth = 257 }));
+    public void Raised_preparation_depth_still_reports_what_Jint_refuses()
+    {
+        var compiler = new TypeScriptCompiler(new() { MaxAstDepth = int.MaxValue });
+        var error = Assert.Throws<TypeScriptParseException>(() => compiler.PrepareScript("x" + string.Concat(Enumerable.Repeat(".x", 10000))));
+        Assert.Equal("AstDepthLimit", error.Code);
+        Assert.IsType<ScriptPreparationException>(error.InnerException);
+        Assert.Equal(1, error.Position.Line);
+    }
 
     [Fact]
     public void Large_but_shallow_script_is_allowed()

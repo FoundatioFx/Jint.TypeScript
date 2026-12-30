@@ -143,6 +143,24 @@ public class PlaygroundTests
     }
 
     [Fact]
+    public async Task Reports_a_script_that_never_settles_as_a_timeout()
+    {
+        var result = await new PlaygroundRunner().RunAsync(Request("export function run() { return new Promise(() => {}); }"));
+        Assert.False(result.Success);
+        Assert.Equal("Timeout", result.Diagnostic!.Code);
+        Assert.Contains("3 seconds", result.Diagnostic.Message);
+    }
+
+    [Fact]
+    public async Task Stops_a_regular_expression_that_backtracks_without_end()
+    {
+        var result = await new PlaygroundRunner().RunAsync(Request("export function run() { return /^(?=(a+)+b)/.test('a'.repeat(40)); }"));
+        Assert.False(result.Success);
+        // The regular-expression limit stops it, before the run deadline would report "Timeout".
+        Assert.Equal("RegexMatchTimeoutException", result.Diagnostic!.Code);
+    }
+
+    [Fact]
     public async Task Rejects_excess_concurrency_without_queuing_more_work()
     {
         var runner = new PlaygroundRunner();

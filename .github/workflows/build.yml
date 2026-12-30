@@ -29,6 +29,8 @@ jobs:
       with:
         fetch-depth: 0
         ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        # Later steps run npm tooling; nothing after checkout needs Git credentials.
+        persist-credentials: false
     - name: Setup .NET Core
       uses: actions/setup-dotnet@v6.0.0
       with:
@@ -110,6 +112,12 @@ jobs:
             echo "::warning::FEEDZ_KEY is unavailable. Feedz publishing was skipped."
           fi
         done
+        # Jint prunes old previews from its feed. Keep the pinned one restorable from ours.
+        if [ -z "$GIT_BRANCH_SUFFIX" ] && [ -n "$FEEDZ_KEY" ]; then
+          jint=$(node -p "require('./eng/upstream.json').jint.package")
+          packages=$(dotnet nuget locals global-packages --list | sed "s/^global-packages: //")
+          dotnet nuget push "$packages/jint/$jint/jint.$jint.nupkg" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
+        fi
     - name: Upload Test Results
       if: always()
       uses: actions/upload-artifact@v7.0.1

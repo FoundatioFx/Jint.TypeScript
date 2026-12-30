@@ -15,6 +15,8 @@ try {
         console.log('node eng/upstream.mjs status|check|refresh\nnode eng/upstream.mjs prepare|verify-origin --work-dir NEW_DIRECTORY [--ref HEAD] [--framework net8.0]\nnode eng/upstream.mjs apply|rollback --work-dir PREPARED_DIRECTORY\nUse prepare --ref PIN --allow-normalizer-change when intentionally changing normalization.');
     } else {
         if (positionals.length > 1) throw new Error('Expected one command');
+        if (!['status', 'check', 'refresh', 'prepare', 'verify-origin', 'apply', 'rollback'].includes(command))
+            throw new Error(`Unknown command: ${command}. Run with --help for the list.`);
         let result;
         if (command === 'status' || command === 'check') result = check(root);
         else if (command === 'refresh') result = refresh(root);
@@ -32,8 +34,7 @@ try {
                     : prepareMerge(root, incoming, stage, commit, { allowNormalizerChange });
                 if (result.conflicts?.length) process.exitCode = 2;
             } else if (command === 'apply') result = apply(root, stage);
-            else if (command === 'rollback') result = rollback(root, stage);
-            else throw new Error(`Unknown command: ${command}`);
+            else result = rollback(root, stage);
         }
         console.log(JSON.stringify(result, null, 2));
     }

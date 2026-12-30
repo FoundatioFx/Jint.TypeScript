@@ -92,8 +92,9 @@ public sealed class TypeScriptCompiler
     {
         var script = ParseScript(source, sourceFile, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        ValidatePreparationDepth(script, cancellationToken);
-        return Engine.PrepareScript(script, _scriptPreparation);
+        var deepest = ValidatePreparationDepth(script, cancellationToken);
+        try { return Engine.PrepareScript(script, _scriptPreparation); }
+        catch (ScriptPreparationException e) when (deepest.Depth > DefaultMaxAstDepth) { throw TooDeepForJint(deepest.Node, e); }
     }
 
     /// <summary>Prepares a TypeScript module for registration with Jint, without loading its dependencies.</summary>
@@ -110,11 +111,19 @@ public sealed class TypeScriptCompiler
     {
         var module = ParseModule(source, sourceFile, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        ValidatePreparationDepth(module, cancellationToken);
-        return Engine.PrepareModule(module, _modulePreparation);
+        var deepest = ValidatePreparationDepth(module, cancellationToken);
+        try { return Engine.PrepareModule(module, _modulePreparation); }
+        catch (ScriptPreparationException e) when (deepest.Depth > DefaultMaxAstDepth) { throw TooDeepForJint(deepest.Node, e); }
     }
 
-    private void ValidatePreparationDepth(Node root, CancellationToken cancellationToken)
+    internal const int DefaultMaxAstDepth = 256;
+
+    // Above the default depth Jint decides: it refuses nesting it cannot prepare on the
+    // current thread's stack. Report that the same way as our own limit.
+    private static TypeScriptParseException TooDeepForJint(Node node, ScriptPreparationException inner) =>
+        new("AstDepthLimit", "AST is too deep for Jint preparation", node.Start, node.Location.Start, node.Location.SourceFile, inner);
+
+    private (int Depth, Node Node) ValidatePreparationDepth(Node root, CancellationToken cancellationToken)
     {
         // A long flat operator/member chain parses iteratively but produces a deep
         // AST. Check it iteratively before Jint's recursive supplied-AST visitors.
@@ -122,6 +131,7 @@ public sealed class TypeScriptCompiler
         var frames = ArrayPool<ChildNodes.Enumerator>.Shared.Rent(32);
         var depth = 1;
         var visited = 0;
+        (int Depth, Node Node) deepest = (1, root);
         frames[0] = root.ChildNodes.GetEnumerator();
         try
         {
@@ -145,7 +155,9 @@ public sealed class TypeScriptCompiler
                     frames = larger;
                 }
                 frames[depth++] = child.ChildNodes.GetEnumerator();
+                if (depth > deepest.Depth) deepest = (depth, child);
             }
+            return deepest;
         }
         finally
         {

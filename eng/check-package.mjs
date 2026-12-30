@@ -12,8 +12,8 @@ writeFileSync(resolve(directory, 'Consumer.csproj'), `<Project Sdk="Microsoft.NE
 </Project>`);
 // An isolated package directory proves the just-packed artifact is used, even when this version is cached elsewhere.
 writeFileSync(resolve(directory, 'NuGet.Config'), `<configuration>
-  <packageSources><clear/><add key="local" value="${xml(dirname(packageFile))}"/><add key="Jint-preview" value="https://f.feedz.io/sebastienros/jint/nuget/index.json"/><add key="nuget.org" value="https://api.nuget.org/v3/index.json"/></packageSources>
-  <packageSourceMapping><clear/><packageSource key="local"><package pattern="Jint.TypeScript"/></packageSource><packageSource key="Jint-preview"><package pattern="Jint"/></packageSource><packageSource key="nuget.org"><package pattern="*"/></packageSource></packageSourceMapping>
+  <packageSources><clear/><add key="local" value="${xml(dirname(packageFile))}"/><add key="Jint-preview" value="https://f.feedz.io/sebastienros/jint/nuget/index.json"/><add key="Foundatio" value="https://f.feedz.io/foundatio/foundatio/nuget/index.json"/><add key="nuget.org" value="https://api.nuget.org/v3/index.json"/></packageSources>
+  <packageSourceMapping><clear/><packageSource key="local"><package pattern="Jint.TypeScript"/></packageSource><packageSource key="Jint-preview"><package pattern="Jint"/></packageSource><packageSource key="Foundatio"><package pattern="Jint"/></packageSource><packageSource key="nuget.org"><package pattern="*"/></packageSource></packageSourceMapping>
 </configuration>`);
 writeFileSync(resolve(directory, 'Program.cs'), `using System.IO.Compression;
 using System.Reflection;

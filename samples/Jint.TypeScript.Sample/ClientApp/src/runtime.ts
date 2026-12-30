@@ -27,14 +27,19 @@ class ServerRuntime implements PlaygroundRuntime {
 
     async run(request: RunRequest, signal: AbortSignal) {
         const response = await fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Playground': '1' },
-            body: JSON.stringify(request), signal });
+            body: JSON.stringify(request), signal }).catch(error => {
+            // A stopped run rejects with an AbortError; anything else means the request never reached the server.
+            throw error instanceof TypeError ? new Error('Could not reach the sample server. Is it still running?') : error;
+        });
         if (!response.ok) throw new Error(`Execution request failed (${response.status}).`);
         return await response.json() as RunResponse;
     }
 }
 
 type Versions = { typeScript: string; jint: string; runtime: string };
-type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; backstop?: ReturnType<typeof setTimeout> };
+type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; backstop?: ReturnType<typeof setTimeout>;
+    /** A run reports the runtime's own failure as its result; anything else has no result to show it in. */
+    isRun: boolean };
 
 // The runner stops a script after two seconds of execution and three seconds overall. A script stuck between two
 // constraint checks, such as a long synchronous host call, would block the worker forever; terminating the worker is
@@ -70,7 +75,8 @@ class WasmRuntime implements PlaygroundRuntime {
                     if (!request) return;
                     this.pending.delete(data.id);
                     clearTimeout(request.backstop);
-                    request.resolve(data.result);
+                    if (data.fatal && !request.isRun) request.reject(new Error(data.result?.diagnostic?.message ?? 'The playground failed.'));
+                    else request.resolve(data.result);
                     if (data.fatal) this.restart();
                 }
             };
@@ -106,7 +112,7 @@ class WasmRuntime implements PlaygroundRuntime {
         if (signal?.aborted) throw new DOMException('The run was stopped.', 'AbortError');
         const id = this.nextId++;
         return new Promise<T>((resolve, reject) => {
-            const request: Pending = { resolve: value => resolve(value as T), reject };
+            const request: Pending = { resolve: value => resolve(value as T), reject, isRun: message.type === 'run' };
             if (backstopMs) request.backstop = setTimeout(() => {
                 this.pending.delete(id);
                 resolve({ success: false, result: null, logs: [], elapsedMilliseconds: backstopMs,

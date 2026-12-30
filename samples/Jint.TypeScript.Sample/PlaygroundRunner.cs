@@ -17,9 +17,13 @@ public sealed record RunResponse(bool Success, JsonElement? Result, IReadOnlyLis
 /// <summary>Runs a bounded editor snapshot with a fresh engine and virtual module loader for each request.</summary>
 public sealed class PlaygroundRunner
 {
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(3);
     private static readonly TypeScriptCompiler Compiler = new(new()
     {
-        MaxSourceLength = 100_000, MaxNodeCount = 10_000, MaxTokenCount = 50_000
+        MaxSourceLength = 100_000, MaxNodeCount = 10_000, MaxTokenCount = 50_000,
+        // Constraints are checked between statements, so one pathological match would outlast them.
+        RegexTimeout = RegexTimeout
     });
     private readonly SemaphoreSlim _executionSlots = new(2);
 
@@ -30,13 +34,13 @@ public sealed class PlaygroundRunner
         try
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            deadline.CancelAfter(TimeSpan.FromSeconds(3));
-            return await Task.Run(() => ExecuteAsync(request, deadline.Token), CancellationToken.None);
+            deadline.CancelAfter(Deadline);
+            return await Task.Run(() => ExecuteAsync(request, deadline.Token, cancellationToken), CancellationToken.None);
         }
         finally { _executionSlots.Release(); }
     }
 
-    private static async Task<RunResponse> ExecuteAsync(RunRequest request, CancellationToken cancellationToken)
+    private static async Task<RunResponse> ExecuteAsync(RunRequest request, CancellationToken cancellationToken, CancellationToken callerToken)
     {
         var started = Stopwatch.GetTimestamp();
         var logs = new List<string>();
@@ -52,6 +56,7 @@ public sealed class PlaygroundRunner
                 options.UseModules(loader).LimitStatements(50_000).LimitMemory(16_000_000)
                     .LimitExecutionTime(TimeSpan.FromSeconds(2)).ObserveCancellation(cancellationToken);
                 options.Constraints.MaxRecursionDepth = 64;
+                options.Constraints.RegexTimeout = RegexTimeout;
                 options.Modules.MaxModuleCount = 32;
             });
             var services = engine.Evaluate("({})").AsObject();
@@ -82,6 +87,13 @@ public sealed class PlaygroundRunner
             // more than 64 levels, or half of a surrogate pair. Report the first and replace the second here.
             using var document = JsonDocument.Parse(ReplaceLoneSurrogates(json), new() { MaxDepth = 60 });
             return new(true, document.RootElement.Clone(), logs, null, Elapsed());
+        }
+        // The caller canceled nothing: the deadline ended a script that was still waiting.
+        catch (Exception error) when (error is OperationCanceledException or ExecutionCanceledException
+            && cancellationToken.IsCancellationRequested && !callerToken.IsCancellationRequested)
+        {
+            return new(false, null, logs, new("Timeout", $"The script did not finish within {Deadline.TotalSeconds:0} seconds. "
+                + "Check for a promise that never settles."), Elapsed());
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

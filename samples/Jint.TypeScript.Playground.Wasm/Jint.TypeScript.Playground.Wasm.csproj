@@ -26,7 +26,7 @@
     <!-- The same runner and examples as the ASP.NET sample, so both playgrounds execute identically. -->
     <Compile Include="../Jint.TypeScript.Sample/PlaygroundRunner.cs" Link="Shared/PlaygroundRunner.cs" />
     <Compile Include="../Jint.TypeScript.Sample/ExampleCatalog.cs" Link="Shared/ExampleCatalog.cs" />
-    <EmbeddedResource Include="../Jint.TypeScript.Sample/Scripts/**/*.ts;../Jint.TypeScript.Sample/Scripts/**/*.js" LogicalName="Scripts/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Jint.TypeScript.Sample/Scripts/**/*.ts;../Jint.TypeScript.Sample/Scripts/**/*.js" LogicalName="Scripts/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Jint.TypeScript.Sample/Inputs/*.json" LogicalName="Inputs/%(Filename)%(Extension)" />
     <!-- The runner exposes host functions as ClrFunction values, so the reflection-based interop can be trimmed away. -->
     <RuntimeHostConfigurationOption Include="Jint.Runtime.Interop.ReflectionEnabled" Value="false" Trim="true" />
