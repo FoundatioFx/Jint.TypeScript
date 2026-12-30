@@ -58,8 +58,13 @@ jobs:
       run: |
         if [ -n "$FEEDZ_KEY" ]; then
           jint=$(node -p "require('./eng/upstream.json').jint.package")
-          packages=$(dotnet nuget locals global-packages --list | sed "s/^global-packages: //")
-          dotnet nuget push "$packages/jint/$jint/jint.$jint.nupkg" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
+          # Taken from Jint's feed, not the package cache: runners do not always keep the .nupkg there.
+          file="$RUNNER_TEMP/jint.$jint.nupkg"
+          if curl -sfL -o "$file" "https://f.feedz.io/sebastienros/jint/nuget/v3/packages/jint/$jint/jint.$jint.nupkg"; then
+            dotnet nuget push "$file" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
+          else
+            echo "Jint $jint is no longer on Jint's feed, so it was restored from the mirror."
+          fi
         else
           echo "::warning::FEEDZ_KEY is unavailable. Jint was not mirrored."
         fi

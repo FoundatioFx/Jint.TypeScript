@@ -73,8 +73,13 @@ jobs:
         JINT: ${{ steps.jint.outputs.version }}
       run: |
         if [ -n "$FEEDZ_KEY" ]; then
-          packages=$(dotnet nuget locals global-packages --list | sed "s/^global-packages: //")
-          dotnet nuget push "$packages/jint/$JINT/jint.$JINT.nupkg" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
+          # Taken from Jint's feed, not the package cache: runners do not always keep the .nupkg there.
+          file="$RUNNER_TEMP/jint.$JINT.nupkg"
+          if curl -sfL -o "$file" "https://f.feedz.io/sebastienros/jint/nuget/v3/packages/jint/$JINT/jint.$JINT.nupkg"; then
+            dotnet nuget push "$file" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
+          else
+            echo "::error::Could not download Jint $JINT."; exit 1
+          fi
         else
           echo "::warning::FEEDZ_KEY is unavailable. Jint $JINT was not mirrored."
         fi
