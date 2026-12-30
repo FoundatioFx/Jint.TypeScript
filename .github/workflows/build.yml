@@ -49,6 +49,20 @@ jobs:
         node eng/build-version.mjs version
     - name: Restore
       run: dotnet restore Jint.TypeScript.slnx --locked-mode
+    - name: Mirror Jint Package
+      # Jint removes previews from its feed within days. Copy the pinned one to ours as soon as it
+      # restores, on any branch, so it does not depend on the rest of the build or on a merge.
+      if: github.repository == 'FoundatioFx/Jint.TypeScript' && github.event_name != 'pull_request' && github.actor != 'dependabot[bot]'
+      env:
+        FEEDZ_KEY: ${{ secrets.FEEDZ_KEY }}
+      run: |
+        if [ -n "$FEEDZ_KEY" ]; then
+          jint=$(node -p "require('./eng/upstream.json').jint.package")
+          packages=$(dotnet nuget locals global-packages --list | sed "s/^global-packages: //")
+          dotnet nuget push "$packages/jint/$jint/jint.$jint.nupkg" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
+        else
+          echo "::warning::FEEDZ_KEY is unavailable. Jint was not mirrored."
+        fi
     - name: Build Playground
       run: |
         npm ci --ignore-scripts --prefix samples/Jint.TypeScript.Sample/ClientApp
@@ -112,12 +126,6 @@ jobs:
             echo "::warning::FEEDZ_KEY is unavailable. Feedz publishing was skipped."
           fi
         done
-        # Jint prunes old previews from its feed. Keep the pinned one restorable from ours.
-        if [ -z "$GIT_BRANCH_SUFFIX" ] && [ -n "$FEEDZ_KEY" ]; then
-          jint=$(node -p "require('./eng/upstream.json').jint.package")
-          packages=$(dotnet nuget locals global-packages --list | sed "s/^global-packages: //")
-          dotnet nuget push "$packages/jint/$jint/jint.$jint.nupkg" --source https://f.feedz.io/foundatio/foundatio/nuget --api-key "$FEEDZ_KEY" --skip-duplicate
-        fi
     - name: Upload Test Results
       if: always()
       uses: actions/upload-artifact@v7.0.1
