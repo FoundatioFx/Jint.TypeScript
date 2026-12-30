@@ -4,44 +4,44 @@
     "net10.0": {
       "Acornima": {
         "type": "Transitive",
-        "resolved": "1.9.6",
-        "contentHash": "drXiNGY35YBc3hKR/ajaFgU7pS/ZjM0vgr4nzady8Zjte7Rrv2GlX5Dg5/Jy3VmTQ0UHxKl4aghzI82zlnSgtg=="
+        "resolved": "1.9.7",
+        "contentHash": "CncfiSNoZk75J0L/YadF9/U8BEEPrwPQTTn6tW3NwP8Abt0i2F1fs4vuCVP9rVUdN8+aKWs0Mia6SugPG8jskw=="
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview.2961",
-        "contentHash": "dGMru0PAfuUCTaHUadtVRkNQsVXJZt/2DeTuU3d8nDqhV9aP4s0umXHwdoOvrvUgVCns/Pt0Flmf0zAbUbKuwQ==",
+        "resolved": "5.0.0-preview.2997",
+        "contentHash": "/kOyeiYoc9P8OyHr4yO7VWLUf7oKgzcmlcst+sEoxFXmFdpU9eBlCm39ZDoU8vQMooQ31EMhFRzeh9s52c8DLw==",
         "dependencies": {
-          "Acornima": "1.9.6"
+          "Acornima": "1.9.7"
         }
       },
       "jint.typescript": {
         "type": "Project",
         "dependencies": {
-          "Acornima": "[1.9.6, )",
-          "Jint": "[5.0.0-preview.2961, )"
+          "Acornima": "[1.9.7, )",
+          "Jint": "[5.0.0-preview.2997, )"
         }
       }
     },
     "net8.0": {
       "Acornima": {
         "type": "Transitive",
-        "resolved": "1.9.6",
-        "contentHash": "drXiNGY35YBc3hKR/ajaFgU7pS/ZjM0vgr4nzady8Zjte7Rrv2GlX5Dg5/Jy3VmTQ0UHxKl4aghzI82zlnSgtg=="
+        "resolved": "1.9.7",
+        "contentHash": "CncfiSNoZk75J0L/YadF9/U8BEEPrwPQTTn6tW3NwP8Abt0i2F1fs4vuCVP9rVUdN8+aKWs0Mia6SugPG8jskw=="
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview.2961",
-        "contentHash": "dGMru0PAfuUCTaHUadtVRkNQsVXJZt/2DeTuU3d8nDqhV9aP4s0umXHwdoOvrvUgVCns/Pt0Flmf0zAbUbKuwQ==",
+        "resolved": "5.0.0-preview.2997",
+        "contentHash": "/kOyeiYoc9P8OyHr4yO7VWLUf7oKgzcmlcst+sEoxFXmFdpU9eBlCm39ZDoU8vQMooQ31EMhFRzeh9s52c8DLw==",
         "dependencies": {
-          "Acornima": "1.9.6"
+          "Acornima": "1.9.7"
         }
       },
       "jint.typescript": {
         "type": "Project",
         "dependencies": {
-          "Acornima": "[1.9.6, )",
-          "Jint": "[5.0.0-preview.2961, )"
+          "Acornima": "[1.9.7, )",
+          "Jint": "[5.0.0-preview.2997, )"
         }
       }
     }

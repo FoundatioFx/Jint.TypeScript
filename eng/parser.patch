@@ -932,7 +932,7 @@ index a6cc991..cec7e6a 100644
          value = FinishNode(valueStartMarker, value);
  
 diff --git a/Tokenizer.cs b/Tokenizer.cs
-index de76816..c8b32e3 100644
+index e345124..4571956 100644
 --- a/Tokenizer.cs
 +++ b/Tokenizer.cs
 @@ -26,7 +26,7 @@ internal sealed partial class Tokenizer : ITokenizer
@@ -978,7 +978,7 @@ index de76816..c8b32e3 100644
              {
                  val = new BigInteger(intValue);
              }
-@@ -1096,7 +1102,7 @@ internal sealed partial class Tokenizer : ITokenizer
+@@ -1100,7 +1106,7 @@ internal sealed partial class Tokenizer : ITokenizer
  
          if (_options._ecmaVersion >= EcmaVersion.ES11 && nextCh == 'n')
          {

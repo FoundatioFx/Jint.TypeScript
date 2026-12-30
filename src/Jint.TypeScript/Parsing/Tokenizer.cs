@@ -959,7 +959,7 @@ internal sealed partial class Tokenizer : ITokenizer
 
     private bool ReadRadixNumber(byte radix)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokenize.js > `pp.readRadixNumber = function`
+        // https://github.com/acornjs/acorn/blob/d89000797b62be91da1ca63e478afd55515c2545/acorn/src/tokenize.js > `pp.readRadixNumber = function`
 
         _position += 2; // 0x
 
@@ -992,12 +992,6 @@ internal sealed partial class Tokenizer : ITokenizer
         }
         else
         {
-            if (IsIdentifierStart(FullCharCodeAtPosition()))
-            {
-                // Raise(_position, "Identifier directly after number"); // original acornjs error reporting
-                Unexpected();
-            }
-
             if (!overflow)
             {
                 val = UInt64ToDouble(intValue);
@@ -1012,13 +1006,21 @@ internal sealed partial class Tokenizer : ITokenizer
             tokenType = TokenType.Number;
         }
 
+        // As opposed to the original acornjs implementation, we also check for escaped identifiers here to bring error reporting behavior closer to V8.
+        var cp = FullCharCodeAtPosition();
+        if (IsIdentifierStart(cp) || cp == '\\')
+        {
+            // Raise(_position, "Identifier directly after number"); // original acornjs error reporting
+            Unexpected();
+        }
+
         return FinishToken(tokenType, val);
     }
 
     // Read an integer, octal integer, or floating-point number.
     private bool ReadNumber(bool startsWithZero, bool startsWithDot)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokenize.js > `pp.readNumber = function`
+        // https://github.com/acornjs/acorn/blob/d89000797b62be91da1ca63e478afd55515c2545/acorn/src/tokenize.js > `pp.readNumber = function`
 
         var start = _position;
         Debug.Assert(startsWithZero == (_input[start] == '0'));
@@ -1053,7 +1055,9 @@ internal sealed partial class Tokenizer : ITokenizer
             }
             else if (numDigits > 1) // actual octal number
             {
-                if (IsIdentifierStart(FullCharCodeAtPosition()))
+                // As opposed to the original acornjs implementation, we also check for escaped identifiers here to bring error reporting behavior closer to V8.
+                nextCh = FullCharCodeAtPosition();
+                if (IsIdentifierStart(nextCh) || nextCh == '\\')
                 {
                     // Raise(_position, "Identifier directly after number"); // original acornjs error reporting
                     Unexpected(start);
@@ -1115,7 +1119,9 @@ internal sealed partial class Tokenizer : ITokenizer
             }
             ++_position;
 
-            if (IsIdentifierStart(FullCharCodeAtPosition()))
+            // As opposed to the original acornjs implementation, we also check for escaped identifiers here to bring error reporting behavior closer to V8.
+            nextCh = FullCharCodeAtPosition();
+            if (IsIdentifierStart(nextCh) || nextCh == '\\')
             {
                 // Raise(_position, "Identifier directly after number"); // original acornjs error reporting
                 Unexpected(start);
@@ -1191,7 +1197,9 @@ internal sealed partial class Tokenizer : ITokenizer
             val = doubleValue;
         }
 
-        if (IsIdentifierStart(FullCharCodeAtPosition()))
+        // As opposed to the original acornjs implementation, we also check for escaped identifiers here to bring error reporting behavior closer to V8.
+        nextCh = FullCharCodeAtPosition();
+        if (IsIdentifierStart(nextCh) || nextCh == '\\')
         {
             // Raise(_position, "Identifier directly after number"); // original acornjs error reporting
             Unexpected(start);
