@@ -9,8 +9,8 @@
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview.2997",
-        "contentHash": "/kOyeiYoc9P8OyHr4yO7VWLUf7oKgzcmlcst+sEoxFXmFdpU9eBlCm39ZDoU8vQMooQ31EMhFRzeh9s52c8DLw==",
+        "resolved": "5.0.0-preview.3024",
+        "contentHash": "LklsKqm84Bw2hxAamjS28GEoA1dkY7lvicbpyeYZgpJUBQTK9oJH2XmRpeEbObYQzKtzvTj8bIjrPOulXAasWQ==",
         "dependencies": {
           "Acornima": "1.9.7"
         }
@@ -19,7 +19,7 @@
         "type": "Project",
         "dependencies": {
           "Acornima": "[1.9.7, )",
-          "Jint": "[5.0.0-preview.2997, )"
+          "Jint": "[5.0.0-preview.3024, )"
         }
       }
     },
@@ -31,8 +31,8 @@
       },
       "Jint": {
         "type": "Transitive",
-        "resolved": "5.0.0-preview.2997",
-        "contentHash": "/kOyeiYoc9P8OyHr4yO7VWLUf7oKgzcmlcst+sEoxFXmFdpU9eBlCm39ZDoU8vQMooQ31EMhFRzeh9s52c8DLw==",
+        "resolved": "5.0.0-preview.3024",
+        "contentHash": "LklsKqm84Bw2hxAamjS28GEoA1dkY7lvicbpyeYZgpJUBQTK9oJH2XmRpeEbObYQzKtzvTj8bIjrPOulXAasWQ==",
         "dependencies": {
           "Acornima": "1.9.7"
         }
@@ -41,7 +41,7 @@
         "type": "Project",
         "dependencies": {
           "Acornima": "[1.9.7, )",
-          "Jint": "[5.0.0-preview.2997, )"
+          "Jint": "[5.0.0-preview.3024, )"
         }
       }
     }

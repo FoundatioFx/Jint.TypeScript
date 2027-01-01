@@ -14,10 +14,10 @@
   },
   "jint": {
     "repository": "https://github.com/sebastienros/jint",
-    "reviewedHead": "481b6b67e84eb08e5f521a69405fa525f6e75b61",
-    "package": "5.0.0-preview.2997",
+    "reviewedHead": "049aace8ec2d882d1c3a2fc1c9525dc5a92db6a4",
+    "package": "5.0.0-preview.3024",
     "feed": "https://f.feedz.io/sebastienros/jint/nuget/index.json",
-    "packageCommit": "481b6b67e84eb08e5f521a69405fa525f6e75b61"
+    "packageCommit": "049aace8ec2d882d1c3a2fc1c9525dc5a92db6a4"
   },
   "references": {
     "typescript": "7.0.2",
